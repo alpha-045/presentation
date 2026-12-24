@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clean Architecture — Concevoir un logiciel indépendant des frameworks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cambria&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+<style>
+  :root {
+    --night: #0F172A;
+    --night-2: #1E293B;
+    --night-3: #334155;
+    --white: #FFFFFF;
+    --gray-light: #E2E8F0;
+    --gray-mid: #94A3B8;
+    --gray-dark: #1E293B;
+    --layer1: #F59E0B;  /* Entities */
+    --layer2: #EF4444;  /* Use Cases */
+    --layer3: #10B981;  /* Interface Adapters */
+    --layer4: #3B82F6;  /* Frameworks & Drivers */
+    --serif: 'Cambria', 'Georgia', serif;
+    --sans: 'Inter', 'Segoe UI', 'Calibri', sans-serif;
+    --mono: 'JetBrains Mono', 'Consolas', 'Courier New', monospace;
+
+    /* Fluid spacing & type — scales with the smaller of vw/vh */
+    --pad-x: clamp(28px, 4.2vw, 84px);
+    --pad-y: clamp(20px, 3.4vh, 56px);
+    --slide-title: clamp(24px, 2.7vw, 38px);
+    --cover-title: clamp(34px, 5.6vw, 72px);
+    --body-fs: clamp(11px, 1.05vw, 14px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #000;
+    font-family: var(--sans);
+    color: var(--gray-dark);
+    overflow: hidden;
+  }
+
+  /* ---------- Deck container — FULL WIDTH, FULL HEIGHT ---------- */
+  .deck {
+    position: fixed;
+    inset: 0 0 36px 0;          /* leave room for the 36px bottom nav */
+    width: 100vw;
+    height: calc(100vh - 36px);
+    overflow: hidden;
+    background: #000;
+  }
+
+  .stage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ---------- Slides ---------- */
+  .slide {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: none;
+    overflow: hidden;
+    background: var(--white);
+  }
+  .slide.active { display: flex; flex-direction: column; }
+
+  .slide.dark { background: var(--night); color: var(--white); }
+
+  /* ---------- Common typography ---------- */
+  h1, h2, h3, h4 { font-family: var(--serif); font-weight: 600; }
+  .slide.dark h1, .slide.dark h2, .slide.dark h3, .slide.dark h4 { color: var(--white); }
+
+  .slide-pad { padding: var(--pad-y) var(--pad-x); }
+
+  /* Top section header (page header inside a slide) */
+  .slide-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: clamp(18px, 2.6vh, 34px) var(--pad-x) 0;
+    flex-shrink: 0;
+    gap: 16px;
+  }
+  .slide-eyebrow {
+    font-family: var(--sans);
+    font-size: clamp(11px, 0.95vw, 14px);
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--gray-mid);
+  }
+  .slide.dark .slide-eyebrow { color: var(--gray-light); opacity: 0.7; }
+  .slide-eyebrow .dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    margin-right: 8px; vertical-align: middle;
+  }
+  .slide-title {
+    font-family: var(--serif);
+    font-size: var(--slide-title);
+    font-weight: 600;
+    color: var(--gray-dark);
+    margin-top: 4px;
+    line-height: 1.15;
+  }
+  .slide.dark .slide-title { color: var(--white); }
+  .slide-subtitle {
+    font-family: var(--sans);
+    font-size: clamp(13px, 1.15vw, 17px);
+    color: var(--gray-mid);
+    margin-top: 6px;
+    font-weight: 400;
+    text-align: right;
+  }
+  .slide.dark .slide-subtitle { color: var(--gray-light); opacity: 0.8; }
+
+  .slide-body {
+    flex: 1;
+    padding: clamp(14px, 2vh, 28px) var(--pad-x) var(--pad-y);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* ---------- Cover slide ---------- */
+  .cover {
+    background:
+      radial-gradient(circle at 78% 50%, rgba(59,130,246,0.18), transparent 55%),
+      radial-gradient(circle at 78% 50%, rgba(245,158,11,0.10), transparent 38%),
+      var(--night);
+    color: var(--white);
+    position: relative;
+    overflow: hidden;
+  }
+  .cover .cover-bg-rings {
+    position: absolute;
+    right: clamp(-160px, -8vw, -40px);
+    top: 50%;
+    transform: translateY(-50%);
+    width: clamp(380px, 46vh, 760px);
+    height: clamp(380px, 46vh, 760px);
+    opacity: 0.95;
+  }
+  .cover .cover-content {
+    position: relative;
+    z-index: 2;
+    padding: var(--pad-y) var(--pad-x);
+    max-width: 60vw;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .cover-eyebrow {
+    font-family: var(--sans);
+    font-size: clamp(12px, 1.1vw, 15px);
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--layer1);
+    margin-bottom: clamp(16px, 2.4vh, 30px);
+  }
+  .cover-title {
+    font-family: var(--serif);
+    font-size: var(--cover-title);
+    font-weight: 600;
+    line-height: 1.08;
+    color: var(--white);
+    margin-bottom: clamp(14px, 2vh, 26px);
+  }
+  .cover-title .accent { color: var(--layer1); font-style: italic; }
+  .cover-subtitle {
+    font-family: var(--sans);
+    font-size: clamp(14px, 1.5vw, 21px);
+    color: var(--gray-light);
+    font-weight: 300;
+    line-height: 1.5;
+    margin-bottom: clamp(28px, 5vh, 60px);
+    max-width: 50vw;
+  }
+  .cover-meta {
+    display: flex;
+    gap: clamp(20px, 3vw, 44px);
+    border-top: 1px solid rgba(255,255,255,0.15);
+    padding-top: clamp(14px, 2vh, 24px);
+    flex-wrap: wrap;
+  }
+  .cover-meta .meta-item { font-family: var(--sans); }
+  .cover-meta .meta-label {
+    font-size: clamp(10px, 0.85vw, 12px);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--gray-mid);
+    margin-bottom: 6px;
+  }
+  .cover-meta .meta-value {
+    font-size: clamp(13px, 1.1vw, 16px);
+    color: var(--gray-light);
+    font-weight: 500;
+  }
+
+  /* ---------- Cards ---------- */
+  .card {
+    background: #fff;
+    border: 1px solid #E5E7EB;
+    border-radius: 12px;
+    padding: clamp(12px, 1.5vw, 22px) clamp(14px, 1.7vw, 24px);
+    box-shadow: 0 1px 3px rgba(15,23,42,0.05);
+  }
+  .card-icon {
+    font-size: clamp(20px, 2vw, 30px);
+    margin-bottom: 10px;
+    display: block;
+  }
+  .card h3 {
+    font-family: var(--serif);
+    font-size: clamp(14px, 1.3vw, 19px);
+    margin-bottom: 6px;
+    color: var(--gray-dark);
+  }
+  .card p {
+    font-size: var(--body-fs);
+    color: #475569;
+    line-height: 1.5;
+  }
+
+  /* ---------- Code blocks ---------- */
+  pre[class*="language-"] {
+    margin: 0;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: clamp(10px, 1vw, 13px);
+    line-height: 1.55;
+    padding: 16px 18px !important;
+    background: #1E293B !important;
+    max-height: 100%;
+    overflow: auto;
+  }
+  code[class*="language-"], pre[class*="language-"] {
+    font-family: var(--mono) !important;
+    text-shadow: none !important;
+  }
+  .code-block { position: relative; }
+  .code-block .code-label {
+    position: absolute;
+    top: -1px; left: 12px;
+    background: #0F172A;
+    color: var(--gray-light);
+    font-family: var(--sans);
+    font-size: clamp(9px, 0.85vw, 11px);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 0 0 6px 6px;
+    z-index: 2;
+  }
+  .code-block .code-label.l1 { background: var(--layer1); color: #1E293B; }
+  .code-block .code-label.l2 { background: var(--layer2); color: #fff; }
+  .code-block .code-label.l3 { background: var(--layer3); color: #fff; }
+  .code-block .code-label.l4 { background: var(--layer4); color: #fff; }
+
+  /* ---------- Tables ---------- */
+  .table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--sans);
+    font-size: var(--body-fs);
+  }
+  .table th {
+    background: #F1F5F9;
+    color: #334155;
+    text-align: left;
+    font-weight: 600;
+    padding: clamp(8px, 0.9vw, 12px) clamp(10px, 1.2vw, 16px);
+    border-bottom: 2px solid #CBD5E1;
+    font-size: clamp(11px, 1vw, 13.5px);
+    letter-spacing: 0.02em;
+  }
+  .table td {
+    padding: clamp(7px, 0.9vw, 12px) clamp(10px, 1.2vw, 16px);
+    border-bottom: 1px solid #E2E8F0;
+    vertical-align: top;
+    color: #1E293B;
+    line-height: 1.45;
+  }
+  .table tr:last-child td { border-bottom: none; }
+  .table code {
+    font-family: var(--mono);
+    font-size: clamp(10px, 0.95vw, 12.5px);
+    background: #F1F5F9;
+    padding: 1px 5px;
+    border-radius: 3px;
+    color: #B91C1C;
+  }
+
+  /* ---------- Badges & pills ---------- */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--sans);
+    font-size: clamp(10px, 0.9vw, 12px);
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .pill.l1 { background: rgba(245,158,11,0.14); color: #B45309; }
+  .pill.l2 { background: rgba(239,68,68,0.14); color: #B91C1C; }
+  .pill.l3 { background: rgba(16,185,129,0.14); color: #047857; }
+  .pill.l4 { background: rgba(59,130,246,0.14); color: #1D4ED8; }
+  .pill.ok { background: rgba(16,185,129,0.14); color: #047857; }
+  .pill.no { background: rgba(239,68,68,0.14); color: #B91C1C; }
+
+  /* ---------- Bottom navigation ---------- */
+  .nav-bottom {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 36px;
+    background: rgba(15,23,42,0.95);
+    color: var(--gray-light);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 22px;
+    font-family: var(--sans);
+    font-size: 12px;
+    z-index: 1000;
+    backdrop-filter: blur(8px);
+  }
+  .nav-bottom .nav-left, .nav-bottom .nav-right {
+    display: flex; align-items: center; gap: 14px;
+  }
+  .nav-bottom .nav-center {
+    flex: 1; margin: 0 24px;
+    height: 4px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 2px;
+    position: relative;
+  }
+  .nav-bottom .nav-progress {
+    position: absolute; left: 0; top: 0; bottom: 0;
+    background: var(--layer1);
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.25s ease;
+  }
+  .nav-bottom .nav-hint {
+    font-size: 11px;
+    color: var(--gray-mid);
+    letter-spacing: 0.04em;
+  }
+  .nav-bottom kbd {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 3px;
+    padding: 1px 6px;
+    color: var(--gray-light);
+  }
+  .nav-btn {
+    background: none;
+    border: 1px solid rgba(255,255,255,0.2);
+    color: var(--gray-light);
+    font-family: var(--sans);
+    font-size: 14px;
+    padding: 2px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .nav-btn:hover { background: rgba(255,255,255,0.1); }
+
+  /* ---------- Speaker notes ---------- */
+  .speaker-notes {
+    position: fixed;
+    top: 0; right: -360px;
+    width: 340px;
+    height: calc(100vh - 36px);
+    background: #FFFBEB;
+    border-left: 3px solid var(--layer1);
+    padding: 22px 22px;
+    font-family: var(--sans);
+    font-size: 13px;
+    color: #422006;
+    line-height: 1.55;
+    overflow-y: auto;
+    transition: right 0.3s ease;
+    z-index: 999;
+    box-shadow: -8px 0 20px rgba(0,0,0,0.2);
+  }
+  .speaker-notes.visible { right: 0; }
+  .speaker-notes .notes-label {
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #92400E;
+    font-weight: 700;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(146,64,14,0.2);
+  }
+
+  /* ---------- Layout helpers ---------- */
+  .row { display: flex; }
+  .col { display: flex; flex-direction: column; }
+  .gap-4 { gap: 16px; }
+  .gap-6 { gap: 24px; }
+  .gap-8 { gap: 32px; }
+  .grow { flex: 1; }
+  .center { align-items: center; justify-content: center; }
+  .between { justify-content: space-between; }
+  .aitems-start { align-items: flex-start; }
+  .aitems-center { align-items: center; }
+  .text-sm { font-size: var(--body-fs); }
+  .text-xs { font-size: clamp(10px, 0.9vw, 12px); }
+  .text-mute { color: var(--gray-mid); }
+  .text-light { color: var(--gray-light); }
+  .text-center { text-align: center; }
+
+  /* ---------- Step pill for plans ---------- */
+  .step-pill {
+    flex: 1;
+    background: #F8FAFC;
+    border-top: 4px solid var(--layer4);
+    border-radius: 8px;
+    padding: clamp(10px, 1.3vw, 18px) clamp(10px, 1.3vw, 16px);
+    text-align: left;
+    position: relative;
+  }
+  .step-pill .step-num {
+    font-family: var(--serif);
+    font-size: clamp(20px, 2.2vw, 28px);
+    font-weight: 600;
+    color: var(--gray-dark);
+    line-height: 1;
+  }
+  .step-pill .step-text {
+    font-size: clamp(11px, 1.05vw, 13.5px);
+    color: #475569;
+    margin-top: 8px;
+    line-height: 1.35;
+    font-weight: 500;
+  }
+
+  /* ---------- Quote block ---------- */
+  .quote {
+    background: #F8FAFC;
+    border-left: 4px solid var(--layer1);
+    padding: clamp(12px, 1.6vw, 22px) clamp(14px, 2vw, 26px);
+    border-radius: 0 8px 8px 0;
+    font-family: var(--serif);
+    font-size: clamp(14px, 1.5vw, 20px);
+    line-height: 1.45;
+    color: #1E293B;
+    font-style: italic;
+  }
+  .quote .quote-author {
+    display: block;
+    font-family: var(--sans);
+    font-size: clamp(11px, 1vw, 14px);
+    color: var(--gray-mid);
+    margin-top: 12px;
+    font-style: normal;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  /* ---------- Speaker notes are part of each slide but hidden ---------- */
+  .slide aside.speaker-notes-embed { display: none !important; }
+
+  /* ---------- SVG defaults so diagrams scale fluidly ---------- */
+  .slide svg[data-decor] { max-width: 100%; height: auto; }
+  .slide svg:not([data-decor]) {
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* ---------- Animations ---------- */
+  .slide.active .fade-in { animation: fadeIn 0.5s ease both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+</style>
+<style>.optgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.opt{display:flex;gap:12px;align-items:center;background:#F8FAFC;border:2px solid #E2E8F0;border-radius:10px;padding:clamp(10px,1.4vw,18px);font-size:clamp(12px,1.25vw,17px)}.optl{font-family:var(--serif);font-weight:700;width:30px;height:30px;border-radius:50%;background:#1E293B;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}.reveal{display:none}.slide.revealed .reveal{display:block}.slide.revealed .hint-reveal{display:none}.slide.revealed .opt.correct{background:#ECFDF5;border-color:#10B981}.slide.revealed .opt.correct .optl{background:#10B981}.slide.revealed .opt:not(.correct){opacity:.45}</style>
+</head>
+<body>
+
+<div class="deck">
+  <div class="stage" id="stage">
+
+
+    <!-- ==================== SLIDE 1 — COVER ==================== -->
+    <section class="slide cover active" data-slide="1">
+      <svg class="cover-bg-rings" viewBox="0 0 720 720" data-decor aria-hidden="true">
+        <defs>
+          <radialGradient id="ringGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#1E293B" stop-opacity="0.0"/>
+            <stop offset="100%" stop-color="#0F172A" stop-opacity="0.0"/>
+          </radialGradient>
+        </defs>
+        <circle cx="360" cy="360" r="320" fill="none" stroke="#3B82F6" stroke-width="48" opacity="0.85"/>
+        <circle cx="360" cy="360" r="240" fill="none" stroke="#10B981" stroke-width="48" opacity="0.92"/>
+        <circle cx="360" cy="360" r="160" fill="none" stroke="#EF4444" stroke-width="48" opacity="0.95"/>
+        <circle cx="360" cy="360" r="80"  fill="none" stroke="#F59E0B" stroke-width="48" opacity="1"/>
+        <circle cx="360" cy="360" r="20"  fill="#F59E0B"/>
+        <text x="360" y="46" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#3B82F6" letter-spacing="2">FRAMEWORKS</text>
+        <text x="360" y="126" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#10B981" letter-spacing="2">ADAPTERS</text>
+        <text x="360" y="206" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#EF4444" letter-spacing="2">USE CASES</text>
+        <text x="360" y="286" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#F59E0B" letter-spacing="2">ENTITIES</text>
+      </svg>
+
+      <div class="cover-content">
+        <div class="cover-eyebrow">Module · Conception Logiciel Avancée</div>
+        <h1 class="cover-title">Clean Architecture<br><span class="accent">concevoir un logiciel</span> indépendant des frameworks</h1>
+        <p class="cover-subtitle">Organiser le code en couches pour que la logique métier reste au centre, protégée des bases de données, des interfaces et des frameworks.</p>
+        <div class="cover-meta">
+          <div class="meta-item">
+            <div class="meta-label">Module</div>
+            <div class="meta-value">Bachelor Génie Logiciel (GLIN)</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-label">Prof :</div>
+            <div class="meta-value">Ali Elmezouary</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-label">Réalisé par</div>
+            <div class="meta-value">ELmoudene Younesse </div>
+            <div class="meta-value">Achhaiba Marouane </div>
+          </div>
+        </div>
+      </div>
+      <aside class="speaker-notes-embed" data-notes>Annoncer l'objectif : à la fin, savoir lire une architecture, analyser des dépendances et reconnaître une implémentation propre en Spring Boot.</aside>
+    </section>
+
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer4)"></span>Plan de la séance</div><h2 class="slide-title">Plan de la séance</h2></div><div class="slide-subtitle">7 parties · 38 slides</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px;"><div class="card" style="display:flex;align-items:center;gap:18px;border-left:5px solid var(--layer1);padding:10px 18px"><div style="font-family:var(--serif);font-size:28px;font-weight:600;color:var(--layer1);width:34px">1</div><div><h3 style="margin:0">Introduction et problématique</h3><p>Sujet, problème de conception, motivation</p></div></div><div class="card" style="display:flex;align-items:center;gap:18px;border-left:5px solid var(--layer2);padding:10px 18px"><div style="font-family:var(--serif);font-size:28px;font-weight:600;color:var(--layer2);width:34px">2</div><div><h3 style="margin:0">Fondements théoriques</h3><p>Concepts, principes, règles, terminologie</p></div></div><div class="card" style="display:flex;align-items:center;gap:18px;border-left:5px solid var(--layer3);padding:10px 18px"><div style="font-family:var(--serif);font-size:28px;font-weight:600;color:var(--layer3);width:34px">3</div><div><h3 style="margin:0">Exemple concret</h3><p>Student Management System : UML, schémas, code</p></div></div><div class="card" style="display:flex;align-items:center;gap:18px;border-left:5px solid var(--layer4);padding:10px 18px"><div style="font-family:var(--serif);font-size:28px;font-weight:600;color:var(--layer4);width:34px">4</div><div><h3 style="margin:0">Analyse critique</h3><p>Avantages, limites, difficultés, alternatives</p></div></div><div class="card" style="display:flex;align-items:center;gap:18px;border-left:5px solid var(--layer1);padding:10px 18px"><div style="font-family:var(--serif);font-size:28px;font-weight:600;color:var(--layer1);width:34px">5</div><div><h3 style="margin:0">Contexte réel</h3><p>Web (Spring Boot), mobile (Flutter), outils</p></div></div><div class="card" style="display:flex;align-items:center;gap:18px;border-left:5px solid var(--layer2);padding:10px 18px"><div style="font-family:var(--serif);font-size:28px;font-weight:600;color:var(--layer2);width:34px">6</div><div><h3 style="margin:0">Conclusion</h3><p>Synthèse et recommandations de conception</p></div></div><div class="card" style="display:flex;align-items:center;gap:18px;border-left:5px solid var(--layer3);padding:10px 18px"><div style="font-family:var(--serif);font-size:28px;font-weight:600;color:var(--layer3);width:34px">7</div><div><h3 style="margin:0">Interaction</h3><p>Question de réflexion et mini-exercice</p></div></div></div></div><aside class="speaker-notes-embed" data-notes="Présenter le fil conducteur : du problème à la solution, puis exemple, critique, application et interaction."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer1)"></span>Partie 1 · Introduction et problématique</div><h2 class="slide-title">Présentation du sujet</h2></div><div class="slide-subtitle">Clean Architecture — Robert C. Martin (« Uncle Bob »), 2012</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px;"><div class="row gap-4" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer1);"><span class="card-icon" style="margin-bottom:4px">🎯</span><h3>Qu'est-ce que c'est ?</h3><p>Un style d'architecture logicielle qui organise le code en <b>couches concentriques</b>. Au centre : les règles métier. À la périphérie : base de données, interface web, frameworks. Le métier ne connaît jamais la technique.</p></div><div class="card grow" style="border-top:4px solid var(--layer2);"><span class="card-icon" style="margin-bottom:4px">📚</span><h3>D'où vient l'idée ?</h3><p>Synthèse de plusieurs approches : <b>Architecture hexagonale</b> (Cockburn), <b>Onion Architecture</b> (Palermo), <b>DCI</b> et <b>BCE</b>. Toutes visent la séparation des préoccupations et l'indépendance du métier.</p></div><div class="card grow" style="border-top:4px solid var(--layer3);"><span class="card-icon" style="margin-bottom:4px">💡</span><h3>Idée centrale</h3><p>« Le framework est un détail. » Le logiciel doit être organisé autour de ce qu'il <b>fait</b> (cas d'utilisation), pas autour des outils avec lesquels il est <b>construit</b>.</p></div></div><div class="quote">Une bonne architecture permet de repousser les décisions sur les frameworks, les bases de données et les serveurs web.<span class="quote-author">Robert C. Martin, <i>Clean Architecture</i></span></div></div></div><aside class="speaker-notes-embed" data-notes="Situer le sujet : ce n'est pas une technologie mais une façon d'organiser le code et de diriger les dépendances."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer1)"></span>Partie 1 · Introduction et problématique</div><h2 class="slide-title">Le problème de conception</h2></div><div class="slide-subtitle">Quand le métier est enfoui dans la technique</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px;"><div class="row gap-4" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer2);"><span class="card-icon" style="margin-bottom:4px">🔗</span><h3>Couplage fort</h3><p>La logique métier appelle directement JDBC, un ORM ou le framework web. Une règle de gestion se retrouve dans un contrôleur, une requête SQL ou une annotation.</p></div><div class="card grow" style="border-top:4px solid var(--layer2);"><span class="card-icon" style="margin-bottom:4px">🧱</span><h3>Dépendance au framework</h3><p>Les classes du métier héritent de classes du framework ou portent ses annotations. Changer de version ou de technologie impose de réécrire le cœur.</p></div><div class="card grow" style="border-top:4px solid var(--layer2);"><span class="card-icon" style="margin-bottom:4px">🐢</span><h3>Tests lents et fragiles</h3><p>Pour tester une règle simple, il faut démarrer le serveur, la base et le contexte Spring. Les tests deviennent rares, lents et coûteux.</p></div></div><div class="row gap-4" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer1);"><h3>Conséquence 1 — Rigidité</h3><p>Un changement simple touche de nombreux fichiers.</p></div><div class="card grow" style="border-top:4px solid var(--layer1);"><h3>Conséquence 2 — Fragilité</h3><p>Une modification casse des parties sans rapport.</p></div><div class="card grow" style="border-top:4px solid var(--layer1);"><h3>Conséquence 3 — Immobilité</h3><p>Impossible de réutiliser le métier hors de son contexte.</p></div><div class="card grow" style="border-top:4px solid var(--layer1);"><h3>Conséquence 4 — Dette technique</h3><p>Le coût de chaque évolution augmente avec le temps.</p></div></div></div></div><aside class="speaker-notes-embed" data-notes="Illustrer avec une application où la règle « un email doit être valide » est écrite dans le contrôleur ET dans la requête SQL."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer1)"></span>Partie 1 · Introduction et problématique</div><h2 class="slide-title">Motivation et intérêt en génie logiciel</h2></div><div class="slide-subtitle">Les 4 bénéfices attendus</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px;"><div class="row gap-4" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer1);"><span class="card-icon" style="margin-bottom:4px">🔧</span><h3>Maintenabilité</h3><p>Responsabilités claires : on sait où chercher et où modifier. Réduit le coût de maintenance, qui représente la majorité du coût total d'un logiciel.</p></div><div class="card grow" style="border-top:4px solid var(--layer2);"><span class="card-icon" style="margin-bottom:4px">🧪</span><h3>Testabilité</h3><p>Le métier se teste sans base, sans serveur, sans framework : tests unitaires en millisecondes, exécutables à chaque commit (CI).</p></div><div class="card grow" style="border-top:4px solid var(--layer3);"><span class="card-icon" style="margin-bottom:4px">🔄</span><h3>Flexibilité</h3><p>Changer de SGBD, de framework web ou d'interface (REST → CLI → mobile) sans toucher au métier ni aux tests existants.</p></div><div class="card grow" style="border-top:4px solid var(--layer4);"><span class="card-icon" style="margin-bottom:4px">📈</span><h3>Évolutivité</h3><p>Ajouter une fonctionnalité = ajouter un cas d'utilisation. Principe ouvert/fermé : on étend sans modifier l'existant.</p></div></div><div class="quote">Le génie logiciel cherche à maîtriser la complexité et le coût du changement. Clean Architecture y répond par la direction des dépendances.<span class="quote-author">Fil conducteur de la séance</span></div></div></div><aside class="speaker-notes-embed" data-notes="Ces quatre bénéfices serviront de grille de lecture pour l'analyse critique en partie 4."></aside></section>
+<section class="slide" data-slide="7">
+      <div class="slide-header">
+        <div>
+          <div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 1 · Problématique</div>
+          <h2 class="slide-title">Couplé vs découplé</h2>
+        </div>
+      </div>
+      <div class="slide-body">
+        <div class="row gap-6" style="flex:1; align-items: stretch;">
+
+          <!-- Découplée -->
+          <div class="col" style="flex:1;">
+            <div class="row between aitems-center" style="margin-bottom: 12px;">
+              <h3 style="font-size:18px; color: var(--layer3);">✓ Approche découplée</h3>
+              <span class="pill ok">Le métier ne connaît que l'interface</span>
+            </div>
+            <div class="card" style="flex:1; padding: 16px;">
+              <svg viewBox="0 0 460 380" style="width:100%; height:100%;">
+                <defs>
+                  <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#1E293B"/>
+                  </marker>
+                  <marker id="arrGimpl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#10B981"/>
+                  </marker>
+                </defs>
+
+                <!-- Controller -->
+                <rect x="170" y="10" width="120" height="40" rx="6" fill="#fff" stroke="#10B981" stroke-width="2"/>
+                <text x="230" y="35" text-anchor="middle" font-family="Inter" font-size="12" font-weight="600" fill="#047857">Controller</text>
+
+                <!-- Use Case -->
+                <rect x="170" y="80" width="120" height="40" rx="6" fill="#FEF2F2" stroke="#EF4444" stroke-width="2"/>
+                <text x="230" y="105" text-anchor="middle" font-family="Inter" font-size="12" font-weight="600" fill="#B91C1C">Use Case</text>
+
+                <!-- Interface (port) -->
+                <rect x="170" y="150" width="120" height="40" rx="6" fill="#FEF2F2" stroke="#EF4444" stroke-width="2" stroke-dasharray="5 3"/>
+                <text x="230" y="170" text-anchor="middle" font-family="Inter" font-size="11" font-weight="600" fill="#B91C1C">«interface»</text>
+                <text x="230" y="184" text-anchor="middle" font-family="Inter" font-size="11" font-weight="600" fill="#B91C1C">StudentRepository</text>
+
+                <!-- Adapter -->
+                <rect x="20" y="220" width="160" height="40" rx="6" fill="#fff" stroke="#10B981" stroke-width="2"/>
+                <text x="100" y="237" text-anchor="middle" font-family="Inter" font-size="11" font-weight="600" fill="#047857">MySQLStudentRepository</text>
+                <text x="100" y="251" text-anchor="middle" font-family="Inter" font-size="9" fill="#64748B">(implémente le port)</text>
+
+                <!-- MySQL -->
+                <rect x="280" y="220" width="160" height="40" rx="6" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+                <text x="360" y="245" text-anchor="middle" font-family="Inter" font-size="13" font-weight="600" fill="#1D4ED8">🗄️ MySQL</text>
+
+                <!-- Arrows -->
+                <line x1="230" y1="50" x2="230" y2="78" stroke="#1E293B" stroke-width="1.8" marker-end="url(#arrG)"/>
+                <line x1="230" y1="120" x2="230" y2="148" stroke="#1E293B" stroke-width="1.8" marker-end="url(#arrG)"/>
+
+                <!-- Implementation arrow (dashed, triangle) -->
+                <path d="M 100 220 L 100 200 L 200 200 L 200 192" fill="none" stroke="#10B981" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arrGimpl)"/>
+                <text x="130" y="215" font-family="Inter" font-size="9" fill="#047857">implémente</text>
+
+                <!-- Adapter -> MySQL -->
+                <line x1="180" y1="240" x2="278" y2="240" stroke="#10B981" stroke-width="1.8" marker-end="url(#arrGimpl)"/>
+
+                <!-- Legend -->
+                <g transform="translate(20, 290)">
+                  <rect x="0" y="0" width="14" height="10" fill="#FEF2F2" stroke="#EF4444" stroke-width="1"/>
+                  <text x="20" y="9" font-family="Inter" font-size="10" fill="#475569">Métier (Entities / Use Cases)</text>
+                  <rect x="0" y="20" width="14" height="10" fill="#fff" stroke="#10B981" stroke-width="1"/>
+                  <text x="20" y="29" font-family="Inter" font-size="10" fill="#475569">Adapter (Interface Adapter)</text>
+                  <rect x="0" y="40" width="14" height="10" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1"/>
+                  <text x="20" y="49" font-family="Inter" font-size="10" fill="#475569">Détail remplaçable (Framework)</text>
+                </g>
+                <text x="230" y="370" text-anchor="middle" font-family="Inter" font-size="11" font-weight="600" fill="#047857">La base de données devient un détail remplaçable.</text>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Couplée -->
+          <div class="col" style="flex:1;">
+            <div class="row between aitems-center" style="margin-bottom: 12px;">
+              <h3 style="font-size:18px; color: var(--layer2);">✗ Fortement couplée</h3>
+              <span class="pill no">Le métier connaît la base</span>
+            </div>
+            <div class="card" style="flex:1; padding: 16px; background: #FEF2F2;">
+              <svg viewBox="0 0 460 380" style="width:100%; height:100%;">
+                <defs>
+                  <marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#B91C1C"/>
+                  </marker>
+                </defs>
+                <!-- Controller -->
+                <rect x="170" y="10" width="120" height="40" rx="6" fill="#fff" stroke="#10B981" stroke-width="2"/>
+                <text x="230" y="35" text-anchor="middle" font-family="Inter" font-size="12" font-weight="600" fill="#047857">Controller</text>
+
+                <!-- Service métier + SQL -->
+                <rect x="120" y="80" width="220" height="100" rx="6" fill="#FEE2E2" stroke="#EF4444" stroke-width="2.5"/>
+                <text x="230" y="105" text-anchor="middle" font-family="Inter" font-size="12" font-weight="600" fill="#B91C1C">StudentService</text>
+                <text x="230" y="125" text-anchor="middle" font-family="Inter" font-size="10" fill="#7F1D1D">règles métier + SQL + Spring</text>
+                <text x="230" y="148" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="#7F1D1D">@Autowired JdbcTemplate</text>
+                <text x="230" y="162" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="#7F1D1D">jdbc.update("INSERT INTO…")</text>
+
+                <!-- MySQL -->
+                <rect x="170" y="220" width="120" height="50" rx="6" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+                <text x="230" y="250" text-anchor="middle" font-family="Inter" font-size="13" font-weight="600" fill="#1D4ED8">🗄️ MySQL</text>
+
+                <!-- Arrows (direct dependency) -->
+                <line x1="230" y1="50" x2="230" y2="78" stroke="#1E293B" stroke-width="1.8" marker-end="url(#arrR)"/>
+                <line x1="230" y1="180" x2="230" y2="218" stroke="#B91C1C" stroke-width="2.2" marker-end="url(#arrR)"/>
+                <text x="245" y="205" font-family="Inter" font-size="10" fill="#B91C1C">dépend directement</text>
+
+                <!-- Warning -->
+                <g transform="translate(170, 290)">
+                  <rect x="0" y="0" width="220" height="60" rx="6" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1"/>
+                  <text x="110" y="20" text-anchor="middle" font-family="Inter" font-size="11" font-weight="600" fill="#B91C1C">⚠ Le métier dépend de la base</text>
+                  <text x="110" y="36" text-anchor="middle" font-family="Inter" font-size="10" fill="#7F1D1D">Le SQL, le schéma et le framework</text>
+                  <text x="110" y="48" text-anchor="middle" font-family="Inter" font-size="10" fill="#7F1D1D">sont dans la même classe que la règle.</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+        </div>
+      </div>
+      <aside class="speaker-notes-embed" data-notes>À droite (couplée), le métier connaît directement la base. À gauche (découplée), le métier ne connaît que l'interface StudentRepository. La base de données devient un détail remplaçable, exactement comme l'énoncent Uncle Bob et la Dependency Rule que nous verrons en partie 2.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 8 — 4 MOTIVATIONS ==================== -->
+    
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer2)"></span>Partie 2 · Fondements théoriques</div><h2 class="slide-title">Concepts essentiels</h2></div><div class="slide-subtitle">Le vocabulaire de base</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px;"><div class="row gap-4" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer1);"><h3>Entity</h3><p>Objet métier porteur de règles <b>indépendantes de l'application</b> (ex. Student). Il protège ses invariants.</p></div><div class="card grow" style="border-top:4px solid var(--layer2);"><h3>Use Case</h3><p>Règle <b>applicative</b> : orchestre les entités pour réaliser une intention de l'utilisateur (ex. CreateStudent).</p></div><div class="card grow" style="border-top:4px solid var(--layer3);"><h3>Boundary / Port</h3><p>Interface définie par le métier pour communiquer avec l'extérieur : <i>Input Port</i> (entrée) et <i>Output Port</i> (sortie).</p></div></div><div class="row gap-4" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer4);"><h3>Repository</h3><p>Abstraction de la persistance : le métier demande « sauvegarde ce Student », sans savoir où ni comment.</p></div><div class="card grow" style="border-top:4px solid var(--layer1);"><h3>DTO / Request-Response Model</h3><p>Structure de données simple qui traverse les frontières. Évite de faire fuiter les entités ou les objets du framework.</p></div><div class="card grow" style="border-top:4px solid var(--layer2);"><h3>Adapter</h3><p>Implémentation concrète d'un port : contrôleur REST, repository JPA, présentateur. Il traduit entre deux formats.</p></div></div><div class="row gap-4" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer3);"><h3>Inversion de dépendance</h3><p>Le code métier définit l'interface, la technique l'implémente : la flèche de dépendance est <b>inversée</b>.</p></div><div class="card grow" style="border-top:4px solid var(--layer4);"><h3>Composition Root</h3><p>Endroit unique (main, configuration) qui assemble les implémentations et les injecte dans les use cases.</p></div></div></div></div><aside class="speaker-notes-embed" data-notes="Fixer ces termes : ils reviennent dans toute la suite, y compris dans le code."></aside></section>
+<section class="slide" data-slide="12">
+      <div class="slide-header">
+        <div>
+          <div class="slide-eyebrow"><span class="dot" style="background:var(--layer2)"></span>Partie 2 · Fondements théoriques</div>
+          <h2 class="slide-title">Vue d'ensemble : les 4 couches</h2>
+        </div>
+        <div class="slide-subtitle">Du centre vers l'extérieur · les dépendances pointent vers le centre</div>
+      </div>
+      <div class="slide-body">
+        <div class="row gap-8" style="flex:1; align-items: center;">
+          <div style="flex:1; display:flex; justify-content:center;">
+            <svg viewBox="0 0 460 460" style="width: 440px; height: 440px;">
+              <defs>
+                <marker id="arrIn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#1E293B"/>
+                </marker>
+              </defs>
+              <!-- Layer 4 -->
+              <circle cx="230" cy="230" r="210" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+              <text x="230" y="40" text-anchor="middle" font-family="Inter" font-size="13" font-weight="700" fill="#1D4ED8" letter-spacing="2">FRAMEWORKS & DRIVERS</text>
+              <!-- Layer 3 -->
+              <circle cx="230" cy="230" r="160" fill="#ECFDF5" stroke="#10B981" stroke-width="2"/>
+              <text x="230" y="80" text-anchor="middle" font-family="Inter" font-size="12" font-weight="700" fill="#047857" letter-spacing="2">INTERFACE ADAPTERS</text>
+              <!-- Layer 2 -->
+              <circle cx="230" cy="230" r="110" fill="#FEF2F2" stroke="#EF4444" stroke-width="2"/>
+              <text x="230" y="130" text-anchor="middle" font-family="Inter" font-size="11" font-weight="700" fill="#B91C1C" letter-spacing="2">USE CASES</text>
+              <!-- Layer 1 -->
+              <circle cx="230" cy="230" r="60" fill="#FFFBEB" stroke="#F59E0B" stroke-width="2"/>
+              <text x="230" y="225" text-anchor="middle" font-family="Inter" font-size="11" font-weight="700" fill="#B45309" letter-spacing="2">ENTITIES</text>
+              <text x="230" y="240" text-anchor="middle" font-family="Inter" font-size="9" fill="#B45309">règles métier</text>
+
+              <!-- Arrows pointing inward -->
+              <line x1="230" y1="20" x2="230" y2="50" stroke="#1E293B" stroke-width="2.5" marker-end="url(#arrIn)"/>
+              <line x1="230" y1="440" x2="230" y2="410" stroke="#1E293B" stroke-width="2.5" marker-end="url(#arrIn)"/>
+              <line x1="20" y1="230" x2="50" y2="230" stroke="#1E293B" stroke-width="2.5" marker-end="url(#arrIn)"/>
+              <line x1="440" y1="230" x2="410" y2="230" stroke="#1E293B" stroke-width="2.5" marker-end="url(#arrIn)"/>
+
+            </svg>
+          </div>
+          <div class="col gap-3" style="flex:1;">
+            <div class="card" style="border-left: 6px solid var(--layer1); padding: 12px 16px;">
+              <div class="row between aitems-center"><h3 style="font-size:15px;">① Entities</h3><span class="pill l1">centre</span></div>
+              <p class="text-sm">Règles métier fondamentales, les plus stables.</p>
+            </div>
+            <div class="card" style="border-left: 6px solid var(--layer2); padding: 12px 16px;">
+              <div class="row between aitems-center"><h3 style="font-size:15px;">② Use Cases</h3><span class="pill l2">application</span></div>
+              <p class="text-sm">Règles applicatives : orchestration des entités.</p>
+            </div>
+            <div class="card" style="border-left: 6px solid var(--layer3); padding: 12px 16px;">
+              <div class="row between aitems-center"><h3 style="font-size:15px;">③ Interface Adapters</h3><span class="pill l3">traducteurs</span></div>
+              <p class="text-sm">Conversion entre métier et monde extérieur.</p>
+            </div>
+            <div class="card" style="border-left: 6px solid var(--layer4); padding: 12px 16px;">
+              <div class="row between aitems-center"><h3 style="font-size:15px;">④ Frameworks & Drivers</h3><span class="pill l4">détails</span></div>
+              <p class="text-sm">Spring, JPA, MySQL, serveur web : remplaçables.</p>
+            </div>
+            <div class="card" style="background: #F8FAFC; padding: 10px 16px;">
+              <p class="text-sm" style="color: #475569;"><strong>Plus on va vers le centre</strong>, plus le code est stable, abstrait et de haut niveau.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <aside class="speaker-notes-embed" data-notes>Plus on va vers le centre, plus le code est stable, abstrait et de haut niveau. Plus on va vers l'extérieur, plus le code est volatile, concret et technique. C'est cette organisation qui rend le métier indépendant des détails.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 13 — ENTITIES ==================== -->
+    
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer2)"></span>Partie 2 · Fondements théoriques</div><h2 class="slide-title">Couches 1 et 2 : Entities et Use Cases</h2></div><div class="slide-subtitle">Le cœur du système</div></div><div class="slide-body"><div class="row gap-6" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer1);"><span class="card-icon" style="margin-bottom:4px">🟡</span><h3>① Entities — règles métier d'entreprise</h3><p><b>Rôle :</b> encapsuler les règles les plus générales et les plus stables.<br><b>Contenu :</b> objets métier, value objects, règles de validation, invariants.<br><b>Ne connaît :</b> rien d'autre — ni base de données, ni UI, ni framework.<br><b>Change quand :</b> les règles du domaine changent (très rarement).<br><b>Exemple :</b> <code>Student</code> refuse un email invalide, quel que soit le canal utilisé.</p></div><div class="card grow" style="border-top:4px solid var(--layer2);"><span class="card-icon" style="margin-bottom:4px">🔴</span><h3>② Use Cases — règles applicatives</h3><p><b>Rôle :</b> décrire ce que le système fait pour un acteur donné.<br><b>Contenu :</b> un cas d'utilisation par classe, ports d'entrée/sortie, interfaces de repository.<br><b>Connaît :</b> uniquement les entités et les abstractions qu'il définit lui-même.<br><b>Change quand :</b> le besoin fonctionnel de l'application change.<br><b>Exemple :</b> <code>CreateStudentUseCase</code> vérifie l'unicité de l'email puis sauvegarde.</p></div></div></div><aside class="speaker-notes-embed" data-notes="Insister : ces deux couches sont du Java pur, sans import de framework."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 2 · Fondements théoriques</div><h2 class="slide-title">Couches 3 et 4 : Adapters et Frameworks</h2></div><div class="slide-subtitle">La périphérie remplaçable</div></div><div class="slide-body"><div class="row gap-6" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer3);"><span class="card-icon" style="margin-bottom:4px">🟢</span><h3>③ Interface Adapters — les traducteurs</h3><p><b>Rôle :</b> convertir les données entre le format pratique pour le métier et celui du monde extérieur.<br><b>Contenu :</b> contrôleurs, presenters, view-models, implémentations de repository, mappers.<br><b>Connaît :</b> les use cases (via leurs ports) et, côté sortie, les détails techniques.<br><b>Exemple :</b> <code>StudentController</code> transforme une requête HTTP JSON en <code>CreateStudentRequest</code>.</p></div><div class="card grow" style="border-top:4px solid var(--layer4);"><span class="card-icon" style="margin-bottom:4px">🔵</span><h3>④ Frameworks &amp; Drivers — les détails</h3><p><b>Rôle :</b> accueillir les outils : web, base de données, UI, bus de messages, bibliothèques.<br><b>Contenu :</b> Spring, JPA/Hibernate, MySQL, Flutter, configuration, <code>main</code>.<br><b>Principe :</b> peu de code, surtout de la colle (« glue code »).<br><b>Change quand :</b> la technologie évolue — souvent, mais sans impact sur le cœur.</p></div></div></div><aside class="speaker-notes-embed" data-notes="Ces deux couches sont celles que l'on veut pouvoir remplacer facilement."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer2)"></span>Partie 2 · Fondements théoriques</div><h2 class="slide-title">La Dependency Rule</h2></div><div class="slide-subtitle">La règle d'or de l'architecture</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px;"><div class="quote">Les dépendances du code source ne peuvent pointer que vers l'intérieur. Rien dans un cercle interne ne peut connaître quoi que ce soit d'un cercle externe.<span class="quote-author">Robert C. Martin</span></div><div class="row gap-4" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer2);"><span class="card-icon" style="margin-bottom:4px">📏</span><h3>Ce que cela signifie</h3><p>Une classe interne n'importe jamais le nom d'une classe, d'une fonction ou d'une variable déclarée dans un cercle externe. Pas d'annotation de framework dans le domaine.</p></div><div class="card grow" style="border-top:4px solid var(--layer3);"><span class="card-icon" style="margin-bottom:4px">🚪</span><h3>Comment franchir une frontière ?</h3><p>On passe par des <b>DTO simples</b> et par des <b>interfaces</b> déclarées dans le cercle interne et implémentées dans le cercle externe.</p></div><div class="card grow" style="border-top:4px solid var(--layer4);"><span class="card-icon" style="margin-bottom:4px">🔍</span><h3>Comment le vérifier ?</h3><p>Inspecter les <code>import</code> des packages <code>domain</code> et <code>application</code> : aucun import de Spring, JPA ou java.sql. Outils : ArchUnit, Deptrac.</p></div></div><table class="table"><thead><tr><th>✓ Autorisé (vers l'intérieur)</th><th>✗ Interdit (vers l'extérieur)</th></tr></thead><tbody><tr><td><code>StudentController</code> → <code>CreateStudentUseCase</code></td><td><code>CreateStudentUseCase</code> → <code>MySQLStudentRepository</code></td></tr><tr><td><code>MySQLStudentRepository</code> → <code>StudentRepository</code></td><td><code>Student</code> → annotation <code>@Entity</code> JPA</td></tr></tbody></table></div></div><aside class="speaker-notes-embed" data-notes="Chaque ligne interdite correspond à une erreur fréquente reprise en partie 4."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer2)"></span>Partie 2 · Fondements théoriques</div><h2 class="slide-title">Inversion de dépendance en pratique</h2></div><div class="slide-subtitle">Comment le métier reste indépendant</div></div><div class="slide-body"><div class="row gap-6" style="flex:1;align-items:stretch;"><div class="col" style="flex:1.2;gap:12px"><div class="card grow" style="border-top:4px solid var(--layer2);"><h3>Le problème</h3><p>À l'exécution, le use case doit appeler la base de données : le flux de contrôle va vers l'extérieur. Si le use case dépend de la classe MySQL, la règle est violée.</p></div><div class="card grow" style="border-top:4px solid var(--layer3);"><h3>La solution (DIP)</h3><p>Le use case déclare l'interface <code>StudentRepository</code>. La classe MySQL l'<b>implémente</b>. Le flux de contrôle va vers l'extérieur, mais la dépendance de code pointe vers l'intérieur.</p></div><div class="card grow" style="border-top:4px solid var(--layer4);"><h3>Bénéfice</h3><p>Dans les tests, on injecte un repository « en mémoire » : le use case se teste sans aucune infrastructure.</p></div></div><div class="code-block" style="flex:1.1;"><div class="code-label l2">Inversion · application → infrastructure</div><pre class="language-java" style="margin-top:22px;height:calc(100% - 22px);font-size:clamp(9px,.85vw,12px)"><code><span></span>// Couche Use Cases (intérieur)
+public interface StudentRepository {
+    Student save(Student s);
+    Optional&lt;Student&gt; findByEmail(String email);
+}
+
+// Couche Frameworks (extérieur)
+public class MySQLStudentRepository
+        implements StudentRepository {
+    // dépend de l'interface ci-dessus
+    // et non l'inverse
+}</code></pre></div></div></div><aside class="speaker-notes-embed" data-notes="Expliquer la différence entre flux de contrôle et direction des dépendances sources."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer2)"></span>Partie 2 · Fondements théoriques</div><h2 class="slide-title">Principes et terminologie associés</h2></div><div class="slide-subtitle">SOLID, cohésion, couplage</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px;"><table class="table"><thead><tr><th>Principe / terme</th><th>Définition</th><th>Rôle dans Clean Architecture</th></tr></thead><tbody><tr><td><b>SRP</b> — responsabilité unique</td><td>Une classe n'a qu'une seule raison de changer</td><td>Un use case = une intention ; une couche = un type de changement</td></tr><tr><td><b>OCP</b> — ouvert/fermé</td><td>Ouvert à l'extension, fermé à la modification</td><td>Nouveau adapter ou use case sans modifier le cœur</td></tr><tr><td><b>LSP</b> — substitution de Liskov</td><td>Un sous-type remplace son type sans surprise</td><td>MySQL et PostgreSQL interchangeables derrière <code>StudentRepository</code></td></tr><tr><td><b>ISP</b> — ségrégation des interfaces</td><td>Interfaces petites et spécifiques</td><td>Ports ciblés par use case</td></tr><tr><td><b>DIP</b> — inversion des dépendances</td><td>Dépendre d'abstractions, pas de concrétions</td><td>Mécanisme qui rend la Dependency Rule possible</td></tr><tr><td>Cohésion / Couplage</td><td>Unité des responsabilités / dépendances entre modules</td><td>Haute cohésion dans les couches, faible couplage entre elles</td></tr><tr><td>Hexagonale / Onion</td><td>Architectures sœurs (ports &amp; adapters, couches concentriques)</td><td>Clean Architecture en est une synthèse</td></tr></tbody></table></div></div><aside class="speaker-notes-embed" data-notes="Relier chaque principe à une décision concrète de l'étude de cas."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 3 · Illustration par un exemple concret</div><h2 class="slide-title">Étude de cas : Student Management System</h2></div><div class="slide-subtitle">Contexte, besoins et choix</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px;"><div class="row gap-4" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer3);"><span class="card-icon" style="margin-bottom:4px">🎓</span><h3>Contexte</h3><p>Application de gestion des étudiants d'un établissement : inscription, consultation, modification et suppression. Développée en <b>Java 17</b> avec <b>Spring Boot</b> et <b>MySQL</b>.</p></div><div class="card grow" style="border-top:4px solid var(--layer1);"><span class="card-icon" style="margin-bottom:4px">📋</span><h3>Exigences fonctionnelles</h3><p>• Ajouter un étudiant (nom, prénom, email unique)<br>• Consulter la liste et le détail<br>• Modifier / supprimer un étudiant<br>• Valider les données avant enregistrement</p></div><div class="card grow" style="border-top:4px solid var(--layer4);"><span class="card-icon" style="margin-bottom:4px">⚙️</span><h3>Exigences non fonctionnelles</h3><p>• Pouvoir passer de MySQL à PostgreSQL<br>• Tests rapides sans infrastructure<br>• API REST aujourd'hui, application mobile demain<br>• Code lisible et évolutif</p></div></div><div class="row gap-4" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer2);"><h3>Objectif pédagogique</h3><p>Montrer comment chaque couche trouve sa place et comment le changement de technologie reste confiné à la périphérie.</p></div><div class="card grow" style="border-top:4px solid var(--layer3);"><h3>Cas d'utilisation retenu</h3><p><b>CreateStudent</b> : suivi du début à la fin à travers les 4 couches (diagrammes puis code).</p></div></div></div></div><aside class="speaker-notes-embed" data-notes="Cet exemple fil rouge sera réutilisé pour l'analyse critique et le mini-exercice."></aside></section>
+<section class="slide" data-slide="22">
+      <div class="slide-header">
+        <div>
+          <div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 3 · Étude de cas</div>
+          <h2 class="slide-title">Architecture globale</h2>
+        </div>
+        <div class="slide-subtitle">Les 4 couches appliquées au système</div>
+      </div>
+      <div class="slide-body">
+        <div class="col center" style="flex:1;">
+          <svg viewBox="0 0 1100 460" style="width:100%; max-width: 1080px;">
+            <defs>
+              <marker id="arrGlob" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#0F172A"/>
+              </marker>
+            </defs>
+
+            <!-- Layer 4 (Frameworks) -->
+            <rect x="20" y="350" width="1060" height="90" rx="10" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+            <text x="40" y="378" font-family="Inter" font-size="13" font-weight="700" fill="#1D4ED8" letter-spacing="1">④ FRAMEWORKS &amp; DRIVERS</text>
+            <g font-family="Inter" font-size="11" fill="#1E40AF">
+              <rect x="180" y="386" width="160" height="36" rx="6" fill="#fff" stroke="#3B82F6"/>
+              <text x="260" y="408" text-anchor="middle">Spring Boot</text>
+              <rect x="360" y="386" width="160" height="36" rx="6" fill="#fff" stroke="#3B82F6"/>
+              <text x="440" y="408" text-anchor="middle">Spring Data JPA</text>
+              <rect x="540" y="386" width="160" height="36" rx="6" fill="#fff" stroke="#3B82F6"/>
+              <text x="620" y="408" text-anchor="middle">StudentJpaRepository</text>
+              <rect x="720" y="386" width="160" height="36" rx="6" fill="#fff" stroke="#3B82F6"/>
+              <text x="800" y="408" text-anchor="middle">MySQL</text>
+              <rect x="900" y="386" width="160" height="36" rx="6" fill="#fff" stroke="#3B82F6"/>
+              <text x="980" y="408" text-anchor="middle">Tomcat</text>
+            </g>
+
+            <!-- Layer 3 (Adapters) -->
+            <rect x="20" y="240" width="1060" height="90" rx="10" fill="#ECFDF5" stroke="#10B981" stroke-width="2"/>
+            <text x="40" y="268" font-family="Inter" font-size="13" font-weight="700" fill="#047857" letter-spacing="1">③ INTERFACE ADAPTERS</text>
+            <g font-family="Inter" font-size="11" fill="#065F46">
+              <rect x="180" y="276" width="220" height="40" rx="6" fill="#fff" stroke="#10B981"/>
+              <text x="290" y="294" text-anchor="middle" font-weight="600">StudentController</text>
+              <text x="290" y="309" text-anchor="middle" font-size="9">+ CreateStudentRequest · StudentResponse</text>
+              <rect x="500" y="276" width="280" height="40" rx="6" fill="#fff" stroke="#10B981"/>
+              <text x="640" y="294" text-anchor="middle" font-weight="600">MySQLStudentRepository</text>
+              <text x="640" y="309" text-anchor="middle" font-size="9">implémente StudentRepository</text>
+            </g>
+
+            <!-- Layer 2 (Use Cases) -->
+            <rect x="20" y="130" width="1060" height="90" rx="10" fill="#FEF2F2" stroke="#EF4444" stroke-width="2"/>
+            <text x="40" y="158" font-family="Inter" font-size="13" font-weight="700" fill="#B91C1C" letter-spacing="1">② USE CASES</text>
+            <g font-family="Inter" font-size="11" fill="#7F1D1D">
+              <rect x="180" y="166" width="220" height="40" rx="6" fill="#fff" stroke="#EF4444"/>
+              <text x="290" y="184" text-anchor="middle" font-weight="600">CreateStudentUseCase</text>
+              <text x="290" y="199" text-anchor="middle" font-size="9">+ execute(CreateStudentCommand)</text>
+              <rect x="500" y="166" width="280" height="40" rx="6" fill="#fff" stroke="#EF4444" stroke-dasharray="5 3"/>
+              <text x="640" y="184" text-anchor="middle" font-weight="600">«interface» StudentRepository</text>
+              <text x="640" y="199" text-anchor="middle" font-size="9">port de sortie (save, findById, existsByEmail…)</text>
+            </g>
+
+            <!-- Layer 1 (Entities) -->
+            <rect x="20" y="20" width="1060" height="90" rx="10" fill="#FFFBEB" stroke="#F59E0B" stroke-width="2"/>
+            <text x="40" y="48" font-family="Inter" font-size="13" font-weight="700" fill="#92400E" letter-spacing="1">① ENTITIES</text>
+            <g font-family="Inter" font-size="11" fill="#7C2D12">
+              <rect x="180" y="56" width="220" height="40" rx="6" fill="#fff" stroke="#F59E0B"/>
+              <text x="290" y="74" text-anchor="middle" font-weight="600">Student</text>
+              <text x="290" y="89" text-anchor="middle" font-size="9">id, firstName, lastName, email · invariants</text>
+            </g>
+
+            <!-- Arrows pointing inward (right side) -->
+            <line x1="1050" y1="345" x2="1050" y2="240" stroke="#0F172A" stroke-width="2.5" marker-end="url(#arrGlob)" opacity="0.4"/>
+            <line x1="1030" y1="235" x2="1030" y2="130" stroke="#0F172A" stroke-width="2.5" marker-end="url(#arrGlob)" opacity="0.4"/>
+            <line x1="1010" y1="125" x2="1010" y2="20" stroke="#0F172A" stroke-width="2.5" marker-end="url(#arrGlob)" opacity="0.4"/>
+            <text x="1066" y="200" font-family="Inter" font-size="9" font-style="italic" fill="#64748B" transform="rotate(-90 1066 200)">dépendances →</text>
+          </svg>
+          <div class="card" style="margin-top: 14px; background: #F8FAFC; border-left: 4px solid var(--layer2); padding: 10px 16px; max-width: 1080px;">
+            <p class="text-sm" style="color: #475569;"><strong>Note :</strong> <code style="font-family:var(--mono); font-size:11px;">StudentRepository</code> est un <em>port de sortie</em> au niveau des use cases ; son implémentation (<code style="font-family:var(--mono); font-size:11px;">MySQLStudentRepository</code>) vit dans les adapters.</p>
+          </div>
+        </div>
+      </div>
+      <aside class="speaker-notes-embed" data-notes>L'interface StudentRepository est au niveau des use cases (port de sortie), son implémentation est dans les adapters. C'est le cœur de la Dependency Inversion appliquée à notre exemple.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 23 — DIAGRAMME DE CLASSES UML ==================== -->
+    
+<section class="slide" data-slide="23">
+      <div class="slide-header">
+        <div>
+          <div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 3 · Étude de cas</div>
+          <h2 class="slide-title">Diagramme de classes UML</h2>
+        </div>
+        <div class="slide-subtitle">Toutes les flèches pointent vers le métier · l'implémentation seule pointe vers l'interface</div>
+      </div>
+      <div class="slide-body" style="padding-top: 8px;">
+        <svg viewBox="0 0 1140 540" style="width:100%;">
+          <defs>
+            <marker id="arrUml" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#0F172A"/>
+            </marker>
+            <marker id="arrUmlImpl" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="12" markerHeight="12" orient="auto">
+              <path d="M 0 0 L 14 7 L 0 14 Z" fill="#fff" stroke="#0F172A" stroke-width="1.5"/>
+            </marker>
+          </defs>
+
+          <!-- StudentController (green) -->
+          <g>
+            <rect x="20" y="20" width="220" height="120" rx="4" fill="#ECFDF5" stroke="#10B981" stroke-width="2"/>
+            <rect x="20" y="20" width="220" height="28" rx="4" fill="#10B981"/>
+            <text x="130" y="39" text-anchor="middle" font-family="Cambria" font-size="13" font-weight="600" fill="#fff">StudentController</text>
+            <text x="32" y="62" font-family="JetBrains Mono" font-size="10" fill="#065F46">- createStudentUseCase</text>
+            <line x1="20" y1="70" x2="240" y2="70" stroke="#10B981"/>
+            <text x="32" y="86" font-family="JetBrains Mono" font-size="10" fill="#065F46">+ create(req) : ResponseEntity</text>
+          </g>
+
+          <!-- CreateStudentUseCase (red) -->
+          <g>
+            <rect x="310" y="20" width="240" height="120" rx="4" fill="#FEF2F2" stroke="#EF4444" stroke-width="2"/>
+            <rect x="310" y="20" width="240" height="28" rx="4" fill="#EF4444"/>
+            <text x="430" y="39" text-anchor="middle" font-family="Cambria" font-size="13" font-weight="600" fill="#fff">CreateStudentUseCase</text>
+            <text x="322" y="62" font-family="JetBrains Mono" font-size="10" fill="#7F1D1D">- studentRepository</text>
+            <line x1="310" y1="70" x2="550" y2="70" stroke="#EF4444"/>
+            <text x="322" y="86" font-family="JetBrains Mono" font-size="10" fill="#7F1D1D">+ execute(cmd) : Student</text>
+          </g>
+
+          <!-- Student (yellow entity) -->
+          <g>
+            <rect x="620" y="20" width="220" height="170" rx="4" fill="#FFFBEB" stroke="#F59E0B" stroke-width="2"/>
+            <rect x="620" y="20" width="220" height="28" rx="4" fill="#F59E0B"/>
+            <text x="730" y="39" text-anchor="middle" font-family="Cambria" font-size="13" font-weight="600" fill="#1E293B">Student</text>
+            <text x="632" y="62" font-family="JetBrains Mono" font-size="10" fill="#7C2D12">- id : Long</text>
+            <text x="632" y="76" font-family="JetBrains Mono" font-size="10" fill="#7C2D12">- firstName : String</text>
+            <text x="632" y="90" font-family="JetBrains Mono" font-size="10" fill="#7C2D12">- lastName : String</text>
+            <text x="632" y="104" font-family="JetBrains Mono" font-size="10" fill="#7C2D12">- email : String</text>
+            <line x1="620" y1="112" x2="840" y2="112" stroke="#F59E0B"/>
+            <text x="632" y="128" font-family="JetBrains Mono" font-size="9.5" fill="#7C2D12">+ Student(id, fn, ln, email)</text>
+            <text x="632" y="142" font-family="JetBrains Mono" font-size="9.5" fill="#7C2D12">+ changeName(fn, ln) : void</text>
+            <text x="632" y="156" font-family="JetBrains Mono" font-size="9.5" fill="#7C2D12">+ changeEmail(email) : void</text>
+            <text x="632" y="170" font-family="JetBrains Mono" font-size="9.5" fill="#7C2D12">+ getId() · getFirstName() · …</text>
+            <text x="632" y="184" font-family="JetBrains Mono" font-size="9.5" fill="#7C2D12">+ getEmail()</text>
+          </g>
+
+          <!-- StudentRepository (interface, red dashed) -->
+          <g>
+            <rect x="310" y="220" width="240" height="170" rx="4" fill="#FEF2F2" stroke="#EF4444" stroke-width="2" stroke-dasharray="5 3"/>
+            <rect x="310" y="220" width="240" height="34" rx="4" fill="#EF4444" fill-opacity="0.7"/>
+            <text x="430" y="237" text-anchor="middle" font-family="Inter" font-size="11" fill="#fff">«interface»</text>
+            <text x="430" y="250" text-anchor="middle" font-family="Cambria" font-size="13" font-weight="600" fill="#fff">StudentRepository</text>
+            <text x="322" y="272" font-family="JetBrains Mono" font-size="9.5" fill="#7F1D1D">+ save(Student) : Student</text>
+            <text x="322" y="286" font-family="JetBrains Mono" font-size="9.5" fill="#7F1D1D">+ findById(Long) : Optional&lt;Student&gt;</text>
+            <text x="322" y="300" font-family="JetBrains Mono" font-size="9.5" fill="#7F1D1D">+ findAll() : List&lt;Student&gt;</text>
+            <text x="322" y="314" font-family="JetBrains Mono" font-size="9.5" fill="#7F1D1D">+ existsByEmail(String) : boolean</text>
+            <text x="322" y="328" font-family="JetBrains Mono" font-size="9.5" fill="#7F1D1D">+ deleteById(Long) : void</text>
+          </g>
+
+          <!-- MySQLStudentRepository (green) -->
+          <g>
+            <rect x="20" y="420" width="280" height="110" rx="4" fill="#ECFDF5" stroke="#10B981" stroke-width="2"/>
+            <rect x="20" y="420" width="280" height="28" rx="4" fill="#10B981"/>
+            <text x="160" y="439" text-anchor="middle" font-family="Cambria" font-size="13" font-weight="600" fill="#fff">MySQLStudentRepository</text>
+            <text x="32" y="462" font-family="JetBrains Mono" font-size="10" fill="#065F46">- jpaRepository : StudentJpaRepository</text>
+            <line x1="20" y1="470" x2="300" y2="470" stroke="#10B981"/>
+            <text x="32" y="486" font-family="JetBrains Mono" font-size="9" fill="#065F46">+ save · findById · findAll</text>
+            <text x="32" y="500" font-family="JetBrains Mono" font-size="9" fill="#065F46">+ existsByEmail · deleteById</text>
+            <text x="32" y="515" font-family="JetBrains Mono" font-size="9" font-style="italic" fill="#047857">// mapping toEntity / toDomain</text>
+          </g>
+
+          <!-- StudentJpaRepository (blue) -->
+          <g>
+            <rect x="380" y="420" width="280" height="110" rx="4" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+            <rect x="380" y="420" width="280" height="28" rx="4" fill="#3B82F6"/>
+            <text x="520" y="439" text-anchor="middle" font-family="Cambria" font-size="13" font-weight="600" fill="#fff">«Spring Data» StudentJpaRepository</text>
+            <text x="392" y="462" font-family="JetBrains Mono" font-size="9.5" fill="#1E40AF">extends JpaRepository&lt;</text>
+            <text x="392" y="475" font-family="JetBrains Mono" font-size="9.5" fill="#1E40AF">    StudentJpaEntity, Long&gt;</text>
+            <line x1="380" y1="482" x2="660" y2="482" stroke="#3B82F6"/>
+            <text x="392" y="498" font-family="JetBrains Mono" font-size="9.5" fill="#1E40AF">+ existsByEmail(String) : boolean</text>
+          </g>
+
+          <!-- Legend box (right) -->
+          <g>
+            <rect x="880" y="220" width="240" height="170" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+            <text x="900" y="244" font-family="Inter" font-size="12" font-weight="700" fill="#1E293B">Légende</text>
+            <rect x="900" y="258" width="14" height="10" fill="#FFFBEB" stroke="#F59E0B"/>
+            <text x="922" y="267" font-family="Inter" font-size="11" fill="#475569">Entity</text>
+            <rect x="900" y="278" width="14" height="10" fill="#FEF2F2" stroke="#EF4444"/>
+            <text x="922" y="287" font-family="Inter" font-size="11" fill="#475569">Use Case / Port</text>
+            <rect x="900" y="298" width="14" height="10" fill="#ECFDF5" stroke="#10B981"/>
+            <text x="922" y="307" font-family="Inter" font-size="11" fill="#475569">Adapter</text>
+            <rect x="900" y="318" width="14" height="10" fill="#EFF6FF" stroke="#3B82F6"/>
+            <text x="922" y="327" font-family="Inter" font-size="11" fill="#475569">Framework</text>
+            <line x1="900" y1="350" x2="924" y2="350" stroke="#0F172A" stroke-width="2" marker-end="url(#arrUml)"/>
+            <text x="932" y="354" font-family="Inter" font-size="11" fill="#475569">dépendance</text>
+            <line x1="900" y1="372" x2="924" y2="372" stroke="#0F172A" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrUmlImpl)"/>
+            <text x="932" y="376" font-family="Inter" font-size="11" fill="#475569">implémente</text>
+          </g>
+
+          <!-- Relations -->
+          <!-- Controller -> UseCase -->
+          <line x1="240" y1="80" x2="308" y2="80" stroke="#0F172A" stroke-width="1.8" marker-end="url(#arrUml)"/>
+          <text x="252" y="74" font-family="Inter" font-size="9" fill="#64748B">délègue</text>
+          <!-- UseCase -> Student (creates) -->
+          <line x1="550" y1="80" x2="618" y2="80" stroke="#0F172A" stroke-width="1.8" marker-end="url(#arrUml)"/>
+          <text x="558" y="74" font-family="Inter" font-size="9" fill="#64748B">crée</text>
+          <!-- UseCase -> StudentRepository (uses) -->
+          <line x1="430" y1="140" x2="430" y2="218" stroke="#0F172A" stroke-width="1.8" marker-end="url(#arrUml)"/>
+          <text x="438" y="180" font-family="Inter" font-size="9" fill="#64748B">utilise</text>
+          <!-- MySQLStudentRepository -> StudentRepository (implements, dashed triangle) -->
+          <path d="M 160 420 L 160 380 L 430 380 L 430 390" fill="none" stroke="#0F172A" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arrUmlImpl)"/>
+          <text x="180" y="375" font-family="Inter" font-size="9" fill="#64748B">implémente</text>
+          <!-- MySQLStudentRepository -> StudentJpaRepository (delegates) -->
+          <line x1="300" y1="475" x2="378" y2="475" stroke="#0F172A" stroke-width="1.8" marker-end="url(#arrUml)"/>
+          <text x="310" y="469" font-family="Inter" font-size="9" fill="#64748B">délègue</text>
+        </svg>
+      </div>
+      <aside class="speaker-notes-embed" data-notes>Lire le diagramme de gauche à droite : toutes les flèches vont vers le métier. La seule flèche d'implémentation pointe vers l'interface StudentRepository. La Dependency Rule est respectée.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 24 — DIAGRAMME DE SÉQUENCE ==================== -->
+    
+<section class="slide" data-slide="24">
+      <div class="slide-header">
+        <div>
+          <div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 3 · Étude de cas</div>
+          <h2 class="slide-title">Diagramme de séquence : ajouter un étudiant</h2>
+        </div>
+        <div class="slide-subtitle">Deux niveaux de validation : unicité (use case) + invariants (entité)</div>
+      </div>
+      <div class="slide-body" style="padding-top: 4px;">
+        <svg viewBox="0 0 1140 540" style="width:100%;">
+          <defs>
+            <marker id="arrSeq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#0F172A"/>
+            </marker>
+            <marker id="arrSeqR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#94A3B8"/>
+            </marker>
+          </defs>
+
+          <!-- Lifelines headers -->
+          <g font-family="Inter" font-size="11" font-weight="600">
+            <rect x="20" y="0" width="160" height="34" rx="6" fill="#EFF6FF" stroke="#3B82F6"/>
+            <text x="100" y="22" text-anchor="middle" fill="#1D4ED8">User</text>
+            <rect x="220" y="0" width="180" height="34" rx="6" fill="#ECFDF5" stroke="#10B981"/>
+            <text x="310" y="22" text-anchor="middle" fill="#047857">StudentController</text>
+            <rect x="440" y="0" width="200" height="34" rx="6" fill="#FEF2F2" stroke="#EF4444"/>
+            <text x="540" y="22" text-anchor="middle" fill="#B91C1C">CreateStudentUseCase</text>
+            <rect x="680" y="0" width="220" height="34" rx="6" fill="#FEF2F2" stroke="#EF4444" stroke-dasharray="5 3"/>
+            <text x="790" y="16" text-anchor="middle" fill="#B91C1C">StudentRepository</text>
+            <text x="790" y="28" text-anchor="middle" fill="#B91C1C" font-size="9">(MySQLStudentRepository)</text>
+            <rect x="940" y="0" width="180" height="34" rx="6" fill="#EFF6FF" stroke="#3B82F6"/>
+            <text x="1030" y="22" text-anchor="middle" fill="#1D4ED8">MySQL Database</text>
+          </g>
+
+          <!-- Lifelines (dashed verticals) -->
+          <g stroke="#CBD5E1" stroke-width="1" stroke-dasharray="4 3">
+            <line x1="100" y1="34" x2="100" y2="540"/>
+            <line x1="310" y1="34" x2="310" y2="540"/>
+            <line x1="540" y1="34" x2="540" y2="540"/>
+            <line x1="790" y1="34" x2="790" y2="540"/>
+            <line x1="1030" y1="34" x2="1030" y2="540"/>
+          </g>
+
+          <!-- Alt block 1 : email déjà utilisé -->
+          <rect x="20" y="280" width="1100" height="80" fill="none" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <rect x="20" y="280" width="120" height="20" fill="#F59E0B"/>
+          <text x="80" y="294" text-anchor="middle" font-family="Inter" font-size="10" font-weight="600" fill="#fff">alt [email utilisé]</text>
+
+          <!-- Alt block 2 : email libre -->
+          <rect x="20" y="375" width="1100" height="160" fill="none" stroke="#10B981" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <rect x="20" y="375" width="120" height="20" fill="#10B981"/>
+          <text x="80" y="389" text-anchor="middle" font-family="Inter" font-size="10" font-weight="600" fill="#fff">alt [email libre]</text>
+
+          <!-- Messages -->
+          <g font-family="JetBrains Mono" font-size="9.5" fill="#1E293B">
+            <!-- 1. POST -->
+            <line x1="100" y1="60" x2="308" y2="60" stroke="#0F172A" stroke-width="1.5" marker-end="url(#arrSeq)"/>
+            <text x="110" y="55">1. POST /api/students {firstName, lastName, email}</text>
+
+            <!-- 2. execute -->
+            <line x1="310" y1="100" x2="538" y2="100" stroke="#0F172A" stroke-width="1.5" marker-end="url(#arrSeq)"/>
+            <text x="320" y="95">2. execute(CreateStudentCommand)</text>
+
+            <!-- 3. existsByEmail -->
+            <line x1="540" y1="140" x2="788" y2="140" stroke="#0F172A" stroke-width="1.5" marker-end="url(#arrSeq)"/>
+            <text x="550" y="135">3. existsByEmail(email)</text>
+
+            <!-- 4. SELECT -->
+            <line x1="790" y1="180" x2="1028" y2="180" stroke="#0F172A" stroke-width="1.5" marker-end="url(#arrSeq)"/>
+            <text x="800" y="175">4. SELECT … WHERE email = ?</text>
+
+            <!-- 5. result boolean -->
+            <line x1="1030" y1="220" x2="792" y2="220" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrSeqR)"/>
+            <text x="850" y="215">5. résultat (boolean)</text>
+
+            <!-- 6. boolean -->
+            <line x1="790" y1="260" x2="542" y2="260" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrSeqR)"/>
+            <text x="620" y="255">6. boolean</text>
+          </g>
+
+          <!-- Alt 1 (email déjà utilisé) -->
+          <g font-family="JetBrains Mono" font-size="9" fill="#7F1D1D">
+            <line x1="540" y1="310" x2="312" y2="310" stroke="#EF4444" stroke-width="1.5" marker-end="url(#arrSeq)"/>
+            <text x="330" y="305">IllegalArgumentException</text>
+            <line x1="310" y1="345" x2="102" y2="345" stroke="#EF4444" stroke-width="1.5" marker-end="url(#arrSeq)"/>
+            <text x="120" y="340">400 Bad Request</text>
+          </g>
+
+          <!-- Alt 2 (email libre) -->
+          <g font-family="JetBrains Mono" font-size="9" fill="#065F46">
+            <!-- new Student -->
+            <text x="540" y="410" font-family="Inter" font-size="9" font-style="italic" fill="#7C2D12">→ new Student(...) (validation métier)</text>
+            <circle cx="540" cy="425" r="8" fill="#F59E0B" opacity="0.5"/>
+            <text x="555" y="429" font-family="Inter" font-size="9" fill="#7C2D12">Student</text>
+
+            <!-- save -->
+            <line x1="540" y1="450" x2="788" y2="450" stroke="#0F172A" stroke-width="1.5" marker-end="url(#arrSeq)"/>
+            <text x="600" y="445">7. save(student)</text>
+
+            <!-- INSERT -->
+            <line x1="790" y1="475" x2="1028" y2="475" stroke="#0F172A" stroke-width="1.5" marker-end="url(#arrSeq)"/>
+            <text x="820" y="470">8. INSERT INTO students</text>
+
+            <!-- id -->
+            <line x1="1030" y1="500" x2="792" y2="500" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrSeqR)"/>
+            <text x="850" y="495">9. id généré</text>
+
+            <!-- Student -->
+            <line x1="790" y1="525" x2="542" y2="525" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrSeqR)"/>
+            <text x="630" y="520">10. Student (avec id)</text>
+          </g>
+        </svg>
+        <div class="row gap-4" style="margin-top: 6px;">
+          <div class="card grow" style="background: #ECFDF5; border-left: 4px solid var(--layer3); padding: 8px 12px;">
+            <p class="text-xs"><strong>11 → 12 → 13</strong> : <code style="font-family:var(--mono); font-size:10px;">Student → StudentController → User</code> (réponse 201 Created + StudentResponse).</p>
+          </div>
+        </div>
+      </div>
+      <aside class="speaker-notes-embed" data-notes>Deux niveaux de validation : unicité (use case) et invariants (entité). Le use case ne voit que l'interface StudentRepository, il ne sait pas qu'il s'agit de MySQL derrière. Le contrôleur ne fait que traduire.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 25 — ORGANISATION DU PROJET ==================== -->
+    
+<section class="slide" data-slide="25">
+      <div class="slide-header">
+        <div>
+          <div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 3 · Étude de cas</div>
+          <h2 class="slide-title">Organisation du projet Java</h2>
+        </div>
+        <div class="slide-subtitle">Les packages <code style="font-family:var(--mono); font-size:13px;">domain</code> et <code style="font-family:var(--mono); font-size:13px;">application</code> n'importent ni Spring ni JPA</div>
+      </div>
+      <div class="slide-body">
+        <div class="row gap-6" style="flex:1; align-items: stretch;">
+          <div class="col" style="flex:1;">
+            <div class="code-block" style="height:100%;">
+              <div class="code-label">Arborescence des packages</div>
+              <pre class="language-text" style="margin-top: 22px; height: calc(100% - 22px);"><code>com.GLIN.sms
+├── domain
+│   ├── entity          → Student
+│   └── repository      → StudentRepository (interface)
+├── application
+│   └── usecase         → CreateStudentUseCase
+│                         CreateStudentCommand, ...
+├── infrastructure
+│   ├── persistence     → MySQLStudentRepository
+│   │                     StudentJpaEntity
+│   │                     StudentJpaRepository
+│   └── config          → BeanConfiguration
+└── presentation
+    └── controller      → StudentController
+                         CreateStudentRequest
+                         StudentResponse</code></pre>
+            </div>
+          </div>
+          <div class="col" style="flex:1.1;">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Package</th>
+                  <th>Rôle</th>
+                  <th style="width: 90px;">Couche</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>domain.entity</code></td>
+                  <td>Objets et règles métier</td>
+                  <td><span class="pill l1">1 · Entities</span></td>
+                </tr>
+                <tr>
+                  <td><code>domain.repository</code></td>
+                  <td>Contrat de persistance (port)</td>
+                  <td><span class="pill l2">2 · Use Cases</span></td>
+                </tr>
+                <tr>
+                  <td><code>application.usecase</code></td>
+                  <td>Cas d'utilisation et commandes</td>
+                  <td><span class="pill l2">2 · Use Cases</span></td>
+                </tr>
+                <tr>
+                  <td><code>presentation.controller</code></td>
+                  <td>HTTP, DTO</td>
+                  <td><span class="pill l3">3 · Adapters</span></td>
+                </tr>
+                <tr>
+                  <td><code>infrastructure.persistence</code></td>
+                  <td>Implémentation du repository, JPA</td>
+                  <td><span class="pill l3">3 · Adapters</span><br><span class="pill l4">4 · Frameworks</span></td>
+                </tr>
+                <tr>
+                  <td><code>infrastructure.config</code></td>
+                  <td>Injection de dépendances</td>
+                  <td><span class="pill l4">4 · Frameworks</span></td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="card" style="margin-top: 14px; background: #F8FAFC; border-left: 4px solid var(--layer3); padding: 10px 14px;">
+              <p class="text-xs" style="color: #475569;">Astuce vérification : <code style="font-family:var(--mono); font-size:11px;">grep -r "import org.springframework" src/main/java/.../domain</code> doit renvoyer <strong>zéro</strong> ligne.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <aside class="speaker-notes-embed" data-notes>Les packages domain et application n'importent ni Spring ni JPA. Les classes techniques en plus (JPA, config, DTO) sont dans les packages extérieurs. Cette organisation par package reflète fidèlement les couches conceptuelles.</aside>
+    </section>
+
+    <!-- ==================== SLIDE 26 — CODE 1/6 : STUDENT ==================== -->
+    
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 3 · Illustration par un exemple concret</div><h2 class="slide-title">Code : Entity et Repository</h2></div><div class="slide-subtitle">Couches 1 et 2</div></div><div class="slide-body"><div class="row gap-6" style="flex:1;align-items:stretch;"><div class="code-block" style="flex:1;"><div class="code-label l1">Student.java · domain.entity</div><pre class="language-java" style="margin-top:22px;height:calc(100% - 22px);font-size:clamp(9px,.85vw,12px)"><code>public class Student {
+    private final Long id;
+    private String firstName, lastName, email;
+
+    public Student(Long id, String firstName,
+                   String lastName, String email) {
+        this.id = id;
+        changeName(firstName, lastName);
+        changeEmail(email);
+    }
+    public void changeEmail(String email) {
+        if (email == null || !email.contains("@"))
+            throw new IllegalArgumentException(
+                "Email invalide");
+        this.email = email;
+    }
+    // getters…
+}</code></pre></div><div class="col" style="flex:1;gap:12px"><div class="code-block" style="flex:1;"><div class="code-label l2">StudentRepository.java · application.port</div><pre class="language-java" style="margin-top:22px;height:calc(100% - 22px);font-size:clamp(9px,.85vw,12px)"><code>public interface StudentRepository {
+    Student save(Student student);
+    Optional&lt;Student&gt; findByEmail(String email);
+    List&lt;Student&gt; findAll();
+}</code></pre></div><div class="card grow" style="border-top:4px solid var(--layer1);"><h3>À observer</h3><p>Aucune annotation, aucun import de framework. Les invariants sont protégés <b>dans</b> l'entité. L'interface appartient à la couche application : c'est elle qui dicte le contrat à l'infrastructure.</p></div></div></div></div><aside class="speaker-notes-embed" data-notes="Montrer qu'on peut compiler ces deux fichiers sans aucune dépendance externe."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 3 · Illustration par un exemple concret</div><h2 class="slide-title">Code : Use Case, Adapter et Controller</h2></div><div class="slide-subtitle">Couches 2, 3 et 4</div></div><div class="slide-body"><div class="row gap-6" style="flex:1;align-items:stretch;"><div class="code-block" style="flex:1;"><div class="code-label l2">CreateStudentUseCase · application</div><pre class="language-java" style="margin-top:22px;height:calc(100% - 22px);font-size:clamp(9px,.85vw,12px)"><code>public class CreateStudentUseCase {
+    private final StudentRepository repo;
+    public CreateStudentUseCase(StudentRepository r){
+        this.repo = r;
+    }
+    public Student execute(CreateStudentRequest req) {
+        if (repo.findByEmail(req.email()).isPresent())
+            throw new IllegalStateException(
+                "Email déjà utilisé");
+        return repo.save(new Student(null,
+            req.firstName(), req.lastName(),
+            req.email()));
+    }
+}</code></pre></div><div class="code-block" style="flex:1;"><div class="code-label l3">Controller + Adapter · infrastructure</div><pre class="language-java" style="margin-top:22px;height:calc(100% - 22px);font-size:clamp(9px,.85vw,12px)"><code>@RestController @RequestMapping("/students")
+class StudentController {
+    private final CreateStudentUseCase useCase;
+    @PostMapping
+    Student create(@RequestBody CreateStudentRequest r){
+        return useCase.execute(r);
+    }
+}
+
+@Repository
+class MySQLStudentRepository
+        implements StudentRepository {
+    private final StudentJpaRepository jpa;
+    // mapping Student ↔ StudentEntity (JPA)
+}</code></pre></div></div></div><aside class="speaker-notes-embed" data-notes="Insister : l'entité JPA est distincte de l'entité du domaine ; le mapper les relie. Pour passer à PostgreSQL, seule la configuration et l'adapter changent."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer4)"></span>Partie 4 · Analyse critique</div><h2 class="slide-title">Avantages et limites</h2></div><div class="slide-subtitle">Analyse critique</div></div><div class="slide-body"><div class="row gap-6" style="flex:1;align-items:stretch;"><div class="col" style="flex:1;gap:10px"><span class="pill ok">✓ Avantages</span><div class="card grow" style="border-top:4px solid var(--layer3);"><h3>Indépendance technologique</h3><p>Frameworks, SGBD et UI sont remplaçables ; décisions techniques repoussées.</p></div><div class="card grow" style="border-top:4px solid var(--layer3);"><h3>Testabilité maximale</h3><p>Tests unitaires purs, rapides, sans mock lourd de framework.</p></div><div class="card grow" style="border-top:4px solid var(--layer3);"><h3>Lisibilité et organisation</h3><p>Le code « crie » ce que fait l'application (screaming architecture).</p></div><div class="card grow" style="border-top:4px solid var(--layer3);"><h3>Travail en équipe</h3><p>Couches et use cases indépendants : développement parallèle, moins de conflits.</p></div></div><div class="col" style="flex:1;gap:10px"><span class="pill no">✗ Limites</span><div class="card grow" style="border-top:4px solid var(--layer2);"><h3>Verbosité</h3><p>Interfaces, DTO, mappers : beaucoup de classes pour une action simple.</p></div><div class="card grow" style="border-top:4px solid var(--layer2);"><h3>Courbe d'apprentissage</h3><p>Demande de la discipline et une bonne maîtrise de l'inversion de dépendance.</p></div><div class="card grow" style="border-top:4px solid var(--layer2);"><h3>Surcoût initial</h3><p>Mise en place plus longue qu'une approche CRUD classique.</p></div><div class="card grow" style="border-top:4px solid var(--layer2);"><h3>Surdimensionnement</h3><p>Inutile pour un prototype, un script ou une petite application sans évolution prévue.</p></div></div></div></div><aside class="speaker-notes-embed" data-notes="Relier chaque avantage aux quatre motivations de la partie 1."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer4)"></span>Partie 4 · Analyse critique</div><h2 class="slide-title">Comparaison avec des approches alternatives</h2></div><div class="slide-subtitle">Positionnement</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px;"><table class="table"><thead><tr><th>Approche</th><th>Principe</th><th>Atouts</th><th>Limites</th></tr></thead><tbody><tr><td><b>Architecture en couches</b> (MVC / 3-tiers)</td><td>UI → Service → Données, dépendances vers le bas</td><td>Simple, connue, rapide à démarrer</td><td>Métier dépendant de la persistance ; tests plus lourds</td></tr><tr><td><b>Hexagonale</b> (ports &amp; adapters)</td><td>Cœur entouré de ports et d'adapters</td><td>Très proche de Clean Architecture, flexible</td><td>Moins de prescriptions sur l'organisation interne</td></tr><tr><td><b>Onion</b></td><td>Couches concentriques, domaine au centre</td><td>Domaine-centré, DDD friendly</td><td>Même coût de mise en place</td></tr><tr><td><b>MVVM / MVP</b></td><td>Séparation vue / logique de présentation</td><td>Adapté aux interfaces riches (mobile)</td><td>Ne traite que la couche présentation</td></tr><tr><td><b>Clean Architecture</b></td><td>4 cercles + Dependency Rule</td><td>Indépendance forte, use cases explicites</td><td>Verbosité, apprentissage</td></tr></tbody></table><div class="quote">Clean, Hexagonale et Onion partagent le même objectif ; ce sont des variantes d'un même principe : isoler le métier.<span class="quote-author">Lecture de synthèse</span></div></div></div><aside class="speaker-notes-embed" data-notes="Insister sur la proximité avec l'hexagonale : les noms changent, l'idée est commune."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer4)"></span>Partie 4 · Analyse critique</div><h2 class="slide-title">Quand l'utiliser ?</h2></div><div class="slide-subtitle">Critères de décision</div></div><div class="slide-body"><div class="row gap-6" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer3);"><h3>✓ Recommandé</h3><p>• Application à durée de vie longue<br>• Règles métier riches et évolutives<br>• Équipe de taille moyenne ou grande<br>• Plusieurs interfaces (web, mobile, API)<br>• Exigence de tests automatisés forts</p></div><div class="card grow" style="border-top:4px solid var(--layer1);"><h3>~ À adapter</h3><p>• Application CRUD avec peu de règles<br>• Équipe réduite, délais courts<br>• Évolution technologique incertaine<br>→ Version allégée : garder la Dependency Rule, moins de formalisme</p></div><div class="card grow" style="border-top:4px solid var(--layer2);"><h3>✗ Déconseillé</h3><p>• Prototype jetable ou preuve de concept<br>• Script ou outil ponctuel<br>• Aucun besoin de maintenance<br>→ Le surcoût ne sera jamais amorti</p></div></div></div><aside class="speaker-notes-embed" data-notes="Le bon réflexe : mesurer la complexité du métier et la durée de vie attendue."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer1)"></span>Partie 5 · Application dans un contexte réel</div><h2 class="slide-title">Application Web : API REST avec Spring Boot</h2></div><div class="slide-subtitle">Contexte réel</div></div><div class="slide-body"><div class="row gap-6" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer1);"><span class="card-icon" style="margin-bottom:4px">🌐</span><h3>Organisation du projet</h3><p><code>domain</code> : entités<br><code>application</code> : use cases + ports<br><code>infrastructure.web</code> : contrôleurs REST<br><code>infrastructure.persistence</code> : adapters JPA<br><code>config</code> : composition root (@Bean)</p></div><div class="card grow" style="border-top:4px solid var(--layer3);"><span class="card-icon" style="margin-bottom:4px">🍃</span><h3>Rôle de Spring</h3><p>Spring reste en périphérie : il fournit l'injection de dépendances, le serveur web et l'accès aux données. Les use cases sont déclarés en <code>@Bean</code> dans la configuration, sans annotation dans le cœur.</p></div><div class="card grow" style="border-top:4px solid var(--layer4);"><span class="card-icon" style="margin-bottom:4px">✅</span><h3>Bénéfices constatés</h3><p>• Passage MySQL → PostgreSQL en changeant un adapter<br>• Tests des use cases en quelques ms<br>• Même cœur réutilisé pour une CLI ou un batch<br>• Migration de version Spring sans toucher au métier</p></div></div></div><aside class="speaker-notes-embed" data-notes="Le détail du code a été vu dans la partie 3."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer2)"></span>Partie 6 · Conclusion</div><h2 class="slide-title">Synthèse : ce qu'il faut retenir</h2></div><div class="slide-subtitle">Idées essentielles</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px;"><div class="row gap-4" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer1);"><span class="card-icon" style="margin-bottom:4px">🎯</span><h3>1 · Le métier au centre</h3><p>Le logiciel est organisé autour des règles et des cas d'utilisation, pas autour des outils.</p></div><div class="card grow" style="border-top:4px solid var(--layer2);"><span class="card-icon" style="margin-bottom:4px">➡️</span><h3>2 · Dependency Rule</h3><p>Les dépendances de code pointent vers l'intérieur, toujours.</p></div><div class="card grow" style="border-top:4px solid var(--layer3);"><span class="card-icon" style="margin-bottom:4px">🔄</span><h3>3 · Inversion de dépendance</h3><p>Le métier définit les interfaces, la technique les implémente.</p></div></div><div class="row gap-4" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer4);"><span class="card-icon" style="margin-bottom:4px">🔌</span><h3>4 · Les frameworks sont des détails</h3><p>Remplaçables, isolés en périphérie, sans impact sur le cœur.</p></div><div class="card grow" style="border-top:4px solid var(--layer1);"><span class="card-icon" style="margin-bottom:4px">🧪</span><h3>5 · Testabilité</h3><p>Tests rapides et fiables sur le métier, sans infrastructure.</p></div><div class="card grow" style="border-top:4px solid var(--layer2);"><span class="card-icon" style="margin-bottom:4px">⚖️</span><h3>6 · Un compromis</h3><p>Gain en évolutivité contre un surcoût de structure : à doser selon le contexte.</p></div></div></div></div><aside class="speaker-notes-embed" data-notes="Reprendre les six points en une phrase chacun."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer2)"></span>Partie 6 · Conclusion</div><h2 class="slide-title">Recommandations de conception</h2></div><div class="slide-subtitle">Bonnes pratiques</div></div><div class="slide-body"><div class="row gap-4" style="flex:1;align-items:stretch;"><div class="card grow" style="border-top:4px solid var(--layer1);"><span class="card-icon" style="margin-bottom:4px">1️⃣</span><h3>Commencer par le domaine</h3><p>Modéliser entités et use cases avant de choisir le framework ou la base.</p></div><div class="card grow" style="border-top:4px solid var(--layer2);"><span class="card-icon" style="margin-bottom:4px">2️⃣</span><h3>Protéger la Dependency Rule</h3><p>Vérifier les imports, ajouter des tests ArchUnit dans le pipeline CI.</p></div><div class="card grow" style="border-top:4px solid var(--layer3);"><span class="card-icon" style="margin-bottom:4px">3️⃣</span><h3>Isoler les frontières</h3><p>Utiliser des DTO et des mappers aux frontières ; ne jamais exposer les entités.</p></div><div class="card grow" style="border-top:4px solid var(--layer4);"><span class="card-icon" style="margin-bottom:4px">4️⃣</span><h3>Composer à un seul endroit</h3><p>Instancier et assembler les dépendances dans la composition root.</p></div><div class="card grow" style="border-top:4px solid var(--layer1);"><span class="card-icon" style="margin-bottom:4px">5️⃣</span><h3>Adapter le formalisme</h3><p>Démarrer simple, ajouter des couches quand la complexité le justifie.</p></div></div></div><aside class="speaker-notes-embed" data-notes="Terminer sur le pragmatisme : l'architecture sert le projet, pas l'inverse."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 7 · Interaction avec les étudiants</div><h2 class="slide-title">QCM · Question 1 / 10</h2></div><div class="slide-subtitle">Interaction avec les étudiants</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px"><div class="quote" style="border-left-color:var(--layer2)">Selon la Dependency Rule, dans quel sens pointent les dépendances du code source ?</div><div class="optgrid"><div class="opt"><span class="optl">A</span><span>Vers l'extérieur, du métier vers la technique</span></div><div class="opt correct"><span class="optl">B</span><span>Vers l'intérieur, des cercles externes vers le métier</span></div><div class="opt"><span class="optl">C</span><span>Dans les deux sens selon les couches</span></div><div class="opt"><span class="optl">D</span><span>Vers le framework le plus récent</span></div></div><div class="reveal card" style="border-left:5px solid var(--layer3);background:#F0FDF4"><h3 style="color:#047857">✓ Réponse : B</h3><p>Les dépendances de code pointent toujours vers l'intérieur : le métier ne connaît rien de la technique.</p></div><div class="hint-reveal text-xs text-mute">Appuyez sur → ou cliquez › pour afficher la réponse</div></div></div><aside class="speaker-notes-embed" data-notes="Laisser les étudiants répondre, puis révéler la réponse."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 7 · Interaction avec les étudiants</div><h2 class="slide-title">QCM · Question 2 / 10</h2></div><div class="slide-subtitle">Interaction avec les étudiants</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px"><div class="quote" style="border-left-color:var(--layer3)">Dans quelle couche se trouve la classe Student (sans annotation de framework) ?</div><div class="optgrid"><div class="opt correct"><span class="optl">A</span><span>Entities</span></div><div class="opt"><span class="optl">B</span><span>Interface Adapters</span></div><div class="opt"><span class="optl">C</span><span>Frameworks &amp; Drivers</span></div><div class="opt"><span class="optl">D</span><span>Use Cases</span></div></div><div class="reveal card" style="border-left:5px solid var(--layer3);background:#F0FDF4"><h3 style="color:#047857">✓ Réponse : A</h3><p>Student porte des règles métier et protège ses invariants : c'est une Entity, la couche la plus interne.</p></div><div class="hint-reveal text-xs text-mute">Appuyez sur → ou cliquez › pour afficher la réponse</div></div></div><aside class="speaker-notes-embed" data-notes="Laisser les étudiants répondre, puis révéler la réponse."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 7 · Interaction avec les étudiants</div><h2 class="slide-title">QCM · Question 3 / 10</h2></div><div class="slide-subtitle">Interaction avec les étudiants</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px"><div class="quote" style="border-left-color:var(--layer4)">À quelle couche appartient l'interface StudentRepository ?</div><div class="optgrid"><div class="opt"><span class="optl">A</span><span>Frameworks &amp; Drivers</span></div><div class="opt"><span class="optl">B</span><span>Interface Adapters</span></div><div class="opt correct"><span class="optl">C</span><span>Use Cases (application)</span></div><div class="opt"><span class="optl">D</span><span>Base de données</span></div></div><div class="reveal card" style="border-left:5px solid var(--layer3);background:#F0FDF4"><h3 style="color:#047857">✓ Réponse : C</h3><p>L'interface est définie par la couche application ; seule son implémentation (MySQL, JPA) est à l'extérieur.</p></div><div class="hint-reveal text-xs text-mute">Appuyez sur → ou cliquez › pour afficher la réponse</div></div></div><aside class="speaker-notes-embed" data-notes="Laisser les étudiants répondre, puis révéler la réponse."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 7 · Interaction avec les étudiants</div><h2 class="slide-title">QCM · Question 4 / 10</h2></div><div class="slide-subtitle">Interaction avec les étudiants</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px"><div class="quote" style="border-left-color:var(--layer1)">Quel principe SOLID rend la Dependency Rule possible ?</div><div class="optgrid"><div class="opt"><span class="optl">A</span><span>SRP — responsabilité unique</span></div><div class="opt correct"><span class="optl">B</span><span>DIP — inversion des dépendances</span></div><div class="opt"><span class="optl">C</span><span>OCP — ouvert/fermé</span></div><div class="opt"><span class="optl">D</span><span>ISP — ségrégation des interfaces</span></div></div><div class="reveal card" style="border-left:5px solid var(--layer3);background:#F0FDF4"><h3 style="color:#047857">✓ Réponse : B</h3><p>Le DIP fait dépendre le code d'abstractions : la technique implémente les interfaces définies par le métier.</p></div><div class="hint-reveal text-xs text-mute">Appuyez sur → ou cliquez › pour afficher la réponse</div></div></div><aside class="speaker-notes-embed" data-notes="Laisser les étudiants répondre, puis révéler la réponse."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 7 · Interaction avec les étudiants</div><h2 class="slide-title">QCM · Question 5 / 10</h2></div><div class="slide-subtitle">Interaction avec les étudiants</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px"><div class="quote" style="border-left-color:var(--layer2)">Quel est le rôle des Interface Adapters ?</div><div class="optgrid"><div class="opt correct"><span class="optl">A</span><span>Convertir les données entre le format du métier et celui de l'extérieur</span></div><div class="opt"><span class="optl">B</span><span>Stocker les règles métier</span></div><div class="opt"><span class="optl">C</span><span>Fournir le serveur web et la base de données</span></div><div class="opt"><span class="optl">D</span><span>Remplacer les use cases</span></div></div><div class="reveal card" style="border-left:5px solid var(--layer3);background:#F0FDF4"><h3 style="color:#047857">✓ Réponse : A</h3><p>Contrôleurs, presenters et repositories traduisent entre le monde extérieur (HTTP, SQL) et les use cases.</p></div><div class="hint-reveal text-xs text-mute">Appuyez sur → ou cliquez › pour afficher la réponse</div></div></div><aside class="speaker-notes-embed" data-notes="Laisser les étudiants répondre, puis révéler la réponse."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 7 · Interaction avec les étudiants</div><h2 class="slide-title">QCM · Question 6 / 10</h2></div><div class="slide-subtitle">Interaction avec les étudiants</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px"><div class="quote" style="border-left-color:var(--layer3)">Que penser d'une entité du domaine annotée @Entity (JPA) ?</div><div class="optgrid"><div class="opt"><span class="optl">A</span><span>C'est la bonne pratique recommandée</span></div><div class="opt"><span class="optl">B</span><span>C'est obligatoire avec Spring Boot</span></div><div class="opt correct"><span class="optl">C</span><span>C'est une violation : le domaine dépend de l'ORM</span></div><div class="opt"><span class="optl">D</span><span>Cela n'a aucun impact</span></div></div><div class="reveal card" style="border-left:5px solid var(--layer3);background:#F0FDF4"><h3 style="color:#047857">✓ Réponse : C</h3><p>Le domaine ne doit importer aucune classe de framework. Solution : une entité JPA distincte et un mapper.</p></div><div class="hint-reveal text-xs text-mute">Appuyez sur → ou cliquez › pour afficher la réponse</div></div></div><aside class="speaker-notes-embed" data-notes="Laisser les étudiants répondre, puis révéler la réponse."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 7 · Interaction avec les étudiants</div><h2 class="slide-title">QCM · Question 7 / 10</h2></div><div class="slide-subtitle">Interaction avec les étudiants</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px"><div class="quote" style="border-left-color:var(--layer4)">Quelle est une limite de Clean Architecture ?</div><div class="optgrid"><div class="opt"><span class="optl">A</span><span>Elle rend les tests impossibles</span></div><div class="opt"><span class="optl">B</span><span>Elle impose un seul framework</span></div><div class="opt"><span class="optl">C</span><span>Elle interdit les bases de données</span></div><div class="opt correct"><span class="optl">D</span><span>Verbosité : beaucoup d'interfaces, de DTO et de mappers</span></div></div><div class="reveal card" style="border-left:5px solid var(--layer3);background:#F0FDF4"><h3 style="color:#047857">✓ Réponse : D</h3><p>Le surcoût en classes et en mise en place est la critique la plus fréquente, surtout pour un simple CRUD.</p></div><div class="hint-reveal text-xs text-mute">Appuyez sur → ou cliquez › pour afficher la réponse</div></div></div><aside class="speaker-notes-embed" data-notes="Laisser les étudiants répondre, puis révéler la réponse."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 7 · Interaction avec les étudiants</div><h2 class="slide-title">QCM · Question 8 / 10</h2></div><div class="slide-subtitle">Interaction avec les étudiants</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px"><div class="quote" style="border-left-color:var(--layer1)">Quelle architecture est la plus proche de Clean Architecture ?</div><div class="optgrid"><div class="opt"><span class="optl">A</span><span>MVC 3-tiers classique</span></div><div class="opt correct"><span class="optl">B</span><span>Architecture hexagonale (ports &amp; adapters)</span></div><div class="opt"><span class="optl">C</span><span>Architecture client-serveur</span></div><div class="opt"><span class="optl">D</span><span>Pipe and filter</span></div></div><div class="reveal card" style="border-left:5px solid var(--layer3);background:#F0FDF4"><h3 style="color:#047857">✓ Réponse : B</h3><p>Hexagonale, Onion et Clean partagent le même objectif : isoler le métier derrière des ports et des adapters.</p></div><div class="hint-reveal text-xs text-mute">Appuyez sur → ou cliquez › pour afficher la réponse</div></div></div><aside class="speaker-notes-embed" data-notes="Laisser les étudiants répondre, puis révéler la réponse."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 7 · Interaction avec les étudiants</div><h2 class="slide-title">QCM · Question 9 / 10</h2></div><div class="slide-subtitle">Interaction avec les étudiants</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px"><div class="quote" style="border-left-color:var(--layer2)">Comment tester un use case sans base de données ?</div><div class="optgrid"><div class="opt correct"><span class="optl">A</span><span>Injecter un repository en mémoire</span></div><div class="opt"><span class="optl">B</span><span>Démarrer MySQL dans Docker</span></div><div class="opt"><span class="optl">C</span><span>Lancer tout le contexte Spring</span></div><div class="opt"><span class="optl">D</span><span>Impossible sans infrastructure</span></div></div><div class="reveal card" style="border-left:5px solid var(--layer3);background:#F0FDF4"><h3 style="color:#047857">✓ Réponse : A</h3><p>Le use case dépend de l'interface : un InMemoryStudentRepository suffit, avec un simple test JUnit.</p></div><div class="hint-reveal text-xs text-mute">Appuyez sur → ou cliquez › pour afficher la réponse</div></div></div><aside class="speaker-notes-embed" data-notes="Laisser les étudiants répondre, puis révéler la réponse."></aside></section>
+<section class="slide"><div class="slide-header"><div><div class="slide-eyebrow"><span class="dot" style="background:var(--layer3)"></span>Partie 7 · Interaction avec les étudiants</div><h2 class="slide-title">QCM · Question 10 / 10</h2></div><div class="slide-subtitle">Interaction avec les étudiants</div></div><div class="slide-body"><div class="col" style="flex:1;gap:14px"><div class="quote" style="border-left-color:var(--layer3)">Dans quel cas Clean Architecture est-elle déconseillée ?</div><div class="optgrid"><div class="opt"><span class="optl">A</span><span>Application à durée de vie longue</span></div><div class="opt"><span class="optl">B</span><span>Plusieurs interfaces (web, mobile)</span></div><div class="opt"><span class="optl">C</span><span>Règles métier riches</span></div><div class="opt correct"><span class="optl">D</span><span>Prototype jetable ou script ponctuel</span></div></div><div class="reveal card" style="border-left:5px solid var(--layer3);background:#F0FDF4"><h3 style="color:#047857">✓ Réponse : D</h3><p>Le surcoût ne sera jamais amorti pour un prototype jetable ou un outil sans maintenance.</p></div><div class="hint-reveal text-xs text-mute">Appuyez sur → ou cliquez › pour afficher la réponse</div></div></div><aside class="speaker-notes-embed" data-notes="Laisser les étudiants répondre, puis révéler la réponse."></aside></section><!-- ==================== END_SLIDES_MARKER ==================== -->
+ <section class="slide dark" data-slide="50">
+      <svg viewBox="0 0 1280 720" style="position:absolute; inset:0; width:100%; height:100%; opacity:0.10;" data-decor aria-hidden="true">
+        <circle cx="640" cy="360" r="320" fill="none" stroke="#3B82F6" stroke-width="40"/>
+        <circle cx="640" cy="360" r="240" fill="none" stroke="#10B981" stroke-width="40"/>
+        <circle cx="640" cy="360" r="160" fill="none" stroke="#EF4444" stroke-width="40"/>
+        <circle cx="640" cy="360" r="80"  fill="none" stroke="#F59E0B" stroke-width="40"/>
+      </svg>
+      <div class="slide-pad" style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; position:relative; z-index:2; text-align:center;">
+        <div class="cover-eyebrow" style="margin-bottom: 20px;">Partie 7 · Interaction</div>
+        <h1 style="font-family: var(--serif); font-size: 110px; font-weight: 600; color: var(--white); line-height: 1;">Questions ?</h1>
+        <div style="margin-top: 28px; font-family: var(--serif); font-size: 40px; font-style: italic; color: var(--layer1);">Merci</div>
+
+        <div style="margin-top: 60px; border-top: 1px solid rgba(255,255,255,0.15); padding-top: 24px; max-width: 720px;">
+          <div class="text-xs" style="color: var(--gray-mid); letter-spacing: 0.16em; margin-bottom: 12px;">RÉFÉRENCES</div>
+          <div class="col gap-2" style="align-items: center;">
+            <p style="font-family: var(--sans); font-size: 14px; color: var(--gray-light);">📘 R. C. Martin, <em>Clean Architecture</em> (2017, Pearson)</p>
+            <p style="font-family: var(--sans); font-size: 14px; color: var(--gray-light);">📝 R. C. Martin, « The Clean Architecture » (blog, 2012)</p>
+          </div>
+        </div>
+
+        <div style="margin-top: 36px; display: flex; gap: 32px; align-items: center;">
+          <span class="pill l1">Entities</span>
+          <span class="pill l2">Use Cases</span>
+          <span class="pill l3">Interface Adapters</span>
+          <span class="pill l4">Frameworks & Drivers</span>
+        </div>
+      </div>
+      <aside class="speaker-notes-embed" data-notes>Merci aux étudiants pour leur attention. Rappeler les références pour aller plus loin. Inviter à venir discuter à la fin du cours pour les projets tutoriaux où ils devront appliquer ces principes.</aside>
+    </section>
+
+</div>
+</div>
+
+
+<!-- Bottom navigation -->
+<div class="nav-bottom">
+  <div class="nav-left">
+    <span style="font-weight:600;">Clean Architecture</span>
+    <span class="nav-hint">·&nbsp;GLIN — Conception Logiciel Avancée</span>
+  </div>
+  <div class="nav-center">
+    <div class="nav-progress" id="navProgress"></div>
+  </div>
+  <div class="nav-right">
+    <span id="slideCounter">1 / 38</span>
+    <button class="nav-btn" id="prevBtn" aria-label="Précédent">‹</button>
+    <button class="nav-btn" id="nextBtn" aria-label="Suivant">›</button>
+    <span class="nav-hint" style="margin-left: 10px;"><kbd>←</kbd> <kbd>→</kbd> <kbd>S</kbd> <kbd>F</kbd></span>
+  </div>
+</div>
+
+<!-- Speaker notes panel (visible content) -->
+<div class="speaker-notes" id="speakerNotesPanel">
+  <div class="notes-label">Notes de l'orateur</div>
+  <div id="speakerNotesContent">—</div>
+</div>
+
+<script>
+(function() {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const total = slides.length;
+  const counter = document.getElementById('slideCounter');
+  const progress = document.getElementById('navProgress');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const notesPanel = document.getElementById('speakerNotesPanel');
+  const notesContent = document.getElementById('speakerNotesContent');
+  let current = 0;
+
+  function show(i) {
+    if (i < 0) i = 0;
+    if (i >= total) i = total - 1;
+    slides.forEach((s, idx) => {s.classList.toggle('active', idx === i); if(idx!==i) s.classList.remove('revealed');});
+    current = i;
+    counter.textContent = (i + 1) + ' / ' + total;
+    progress.style.width = ((i + 1) / total * 100) + '%';
+    // update speaker notes
+    const aside = slides[i].querySelector('aside.speaker-notes-embed');
+    notesContent.textContent = aside ? aside.getAttribute('data-notes') : '—';
+    // re-run Prism on the newly shown slide
+    if (window.Prism) {
+      const codeBlocks = slides[i].querySelectorAll('pre code');
+      codeBlocks.forEach(b => Prism.highlightElement(b));
+    }
+  }
+
+  function next() { const sl=slides[current]; if(sl.querySelector(".reveal") && !sl.classList.contains("revealed")){ sl.classList.add("revealed"); return; } show(current + 1); }
+  function prev() { show(current - 1); }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+    else if (e.key === 'Home') { show(0); }
+    else if (e.key === 'End') { show(total - 1); }
+    else if (e.key === 's' || e.key === 'S') { notesPanel.classList.toggle('visible'); }
+    else if (e.key === 'f' || e.key === 'F') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+  });
+
+  prevBtn.addEventListener('click', prev);
+  nextBtn.addEventListener('click', next);
+
+  // Initialize
+  show(0);
+})();
+</script>
+</body>
+</html>
